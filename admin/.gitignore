@@ -1,0 +1,31 @@
+# Dependencies
+/node_modules
+frontend/node_modules
+/.pnp
+.pnp.js
+
+# Testing
+/coverage
+
+# Next.js
+frontend/.next/
+frontend/out/
+
+# Production
+/build
+/dist
+backend/bin/
+backend/*.exe
+
+# Misc
+.DS_Store
+*.pem
+Thumbs.db
+
+# TypeScript
+*.tsbuildinfo
+frontend/next-env.d.ts
+
+# Graphify & AI Agents
+graphify-out/
+.agents/

@@ -1,0 +1,12 @@
+.git
+.gitignore
+# never send env files (secrets) into the build context
+.env*
+!.env.example
+data/
+*.exe
+*.test
+*.out
+.DS_Store
+*.log
+.vscode

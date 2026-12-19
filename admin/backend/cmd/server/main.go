@@ -1,0 +1,188 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/ExoQuest/exoquest-competition-config-backend-go/internal/config"
+	"github.com/ExoQuest/exoquest-competition-config-backend-go/internal/database"
+	"github.com/ExoQuest/exoquest-competition-config-backend-go/internal/middleware"
+	adminmod "github.com/ExoQuest/exoquest-competition-config-backend-go/internal/modules/admin"
+	"github.com/ExoQuest/exoquest-competition-config-backend-go/internal/modules/warden"
+	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v2/middleware/logger"
+	"github.com/gofiber/fiber/v2/middleware/recover"
+)
+
+func main() {
+	cfg := config.LoadConfig()
+
+	// Connect PostgreSQL Database (CompPool)
+	_, err := database.ConnectPostgres(cfg)
+	if err != nil {
+		log.Fatalf("[Config-Backend] Failed to connect to PostgreSQL: %v", err)
+	}
+	defer database.ClosePostgres()
+
+	// Create the first platform administrator when none exists (env-bootstrapped).
+	if err := adminmod.BootstrapPlatformAdmin(cfg); err != nil {
+		log.Fatalf("[Config-Backend] Platform admin bootstrap failed: %v", err)
+	}
+
+	// Connect Redis for caching
+	database.ConnectRedis(cfg)
+
+	// Initialize Fiber App
+	app := fiber.New(fiber.Config{
+		AppName:               "ExoQuest Competition Config & Warden Service v1.0",
+		DisableStartupMessage: false,
+		BodyLimit:             20 * 1024 * 1024, // 20MB file upload limit
+	})
+
+	// Middlewares
+	app.Use(recover.New())
+	app.Use(logger.New(logger.Config{
+		Format: "[${time}] ${status} - ${latency} ${method} ${path}\n",
+	}))
+	app.Use(middleware.CorsMiddleware(cfg))
+	app.Use(middleware.SecurityHeaders())
+
+	// Health check endpoint
+	app.Get("/health", func(c *fiber.Ctx) error {
+		dbStatus := "disconnected"
+		if database.CompPool != nil {
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			defer cancel()
+			if err := database.CompPool.Ping(ctx); err == nil {
+				dbStatus = "connected"
+			}
+		}
+
+		redisStatus := "disabled"
+		if database.RedisClient != nil {
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			defer cancel()
+			if err := database.RedisClient.Ping(ctx).Err(); err == nil {
+				redisStatus = "connected"
+			} else {
+				redisStatus = "disconnected"
+			}
+		}
+
+		return c.Status(fiber.StatusOK).JSON(fiber.Map{
+			"status":      "ok",
+			"service":     "exoquest-competition-config-backend",
+			"timestamp":   time.Now().UTC().Format(time.RFC3339),
+			"database":    dbStatus,
+			"redis":       redisStatus,
+			"port":        cfg.Port,
+			"environment": cfg.NodeEnv,
+		})
+	})
+
+	// API Root Group
+	api := app.Group("/api")
+
+	// ─── Platform administrator API (Admin panel backend forwards the admin's own token) ───
+	// Platform administrator authentication (public login/logout, protected me).
+	api.Post("/admin/login", adminmod.AdminLogin)
+	api.Post("/admin/logout", adminmod.AdminLogout)
+	api.Get("/admin/me", middleware.AdminRequired, adminmod.AdminMe)
+
+	adminAPI := api.Group("/admin", middleware.AdminRequired)
+	adminAPI.Post("/competitions", adminmod.CreateCompetition)
+	adminAPI.Put("/competitions/:id", adminmod.UpdateCompetition)
+	adminAPI.Patch("/competitions/:id", adminmod.UpdateCompetition)
+	adminAPI.Delete("/competitions/:id", adminmod.DeleteCompetition)
+	adminAPI.Post("/competitions/:id/approve", adminmod.ApproveCompetition)
+	adminAPI.Post("/competitions/:id/reject", adminmod.RejectCompetition)
+	adminAPI.Get("/competitions-cms", adminmod.GetCompetitionCms)
+	adminAPI.Put("/competitions-cms", adminmod.UpdateCompetitionCms)
+
+	// ─── Competition Creation & Hosting Requests ─────────────────────────
+	compRoutes := api.Group("/competitions")
+	compRoutes.Post("/request", warden.SubmitHostRequest)
+	compRoutes.Get("/subdomain-check/:slug", warden.SubdomainCheck)
+	compRoutes.Post("/resend-verification", warden.ResendCompetitionVerification)
+	compRoutes.Post("/verify-email-token", warden.VerifyCompetitionEmailToken)
+	compRoutes.Get("/verify-email-token", warden.VerifyCompetitionEmailToken)
+
+	// ─── Competition Organizer & Staff Auth ──────────────────────────────
+	compRoutes.Post("/organizer/login", warden.OrganizerLogin)
+	compRoutes.Post("/organizer/logout", warden.OrganizerLogout)
+	compRoutes.Get("/organizer/logout", warden.OrganizerLogout)
+	compRoutes.Post("/organizer/verify-token", warden.VerifyOrganizerToken)
+	compRoutes.Get("/organizer/verify-token", warden.VerifyOrganizerToken)
+	compRoutes.Get("/organizer/me", middleware.AuthRequired, warden.GetOrganizerMe)
+	compRoutes.Post("/organizer/change-credentials", middleware.AuthRequired, warden.ChangeOrganizerCredentials)
+	compRoutes.Get("/:id/wardens", middleware.AuthRequired, warden.ListCompetitionWardens)
+	compRoutes.Post("/:id/wardens", middleware.AuthRequired, warden.CreateCompetitionWarden)
+	compRoutes.Delete("/:id/wardens/:wardenId", middleware.AuthRequired, warden.DeleteCompetitionWarden)
+
+	// ─── Competition Issues (Public / Moderator Reporting) ───────────────
+	compRoutes.Post("/:id/issues", middleware.AuthRequired, warden.ReportIssue)
+	compRoutes.Get("/:id/issues", middleware.AuthRequired, warden.GetCompetitionIssues)
+
+	// ─── Challenge Handouts / Attachment Uploads ──────────────────────────
+	api.Post("/warden/upload-attachment", middleware.AuthRequired, warden.UploadChallengeAttachment)
+	api.Get("/uploads/:competitionId/:filename", middleware.AuthRequired, warden.GetChallengeAttachment)
+
+	// ─── Warden & Competition Configuration Endpoints ───────────────────
+	wardenRoutes := api.Group("/warden")
+	wardenRoutes.Get("/subdomain-check/:slug", warden.SubdomainCheck)
+	wardenRoutes.Post("/competitions", middleware.AuthRequired, warden.CreateCompetition)
+	wardenRoutes.Get("/my-competitions", middleware.AuthRequired, warden.GetMyCompetitions)
+	wardenRoutes.Get("/competitions/:id", middleware.AuthRequired, warden.GetCompetition)
+	wardenRoutes.Patch("/competitions/:id", middleware.AuthRequired, warden.PatchCompetition)
+	wardenRoutes.Get("/competitions/:id/challenges", middleware.AuthRequired, warden.GetChallenges)
+	wardenRoutes.Post("/competitions/:id/challenges", middleware.AuthRequired, warden.CreateChallenge)
+	wardenRoutes.Patch("/competitions/:id/challenges/:challengeId", middleware.AuthRequired, warden.PatchChallenge)
+	wardenRoutes.Delete("/competitions/:id/challenges/:challengeId", middleware.AuthRequired, warden.DeleteChallenge)
+	wardenRoutes.Get("/competitions/:id/waves", middleware.AuthRequired, warden.GetWaves)
+	wardenRoutes.Post("/competitions/:id/waves", middleware.AuthRequired, warden.CreateWave)
+	wardenRoutes.Delete("/competitions/:id/waves/:waveId", middleware.AuthRequired, warden.DeleteWave)
+	wardenRoutes.Post("/competitions/:id/waves/:waveId/release", middleware.AuthRequired, warden.ReleaseWaveNow)
+	wardenRoutes.Get("/competitions/:id/announcements", middleware.AuthRequired, warden.GetAnnouncements)
+	wardenRoutes.Post("/competitions/:id/announcements", middleware.AuthRequired, warden.CreateAnnouncement)
+	wardenRoutes.Get("/competitions/:id/anti-cheat", middleware.AuthRequired, warden.GetAntiCheat)
+	wardenRoutes.Get("/competitions/:id/staff", middleware.AuthRequired, warden.GetCompetitionStaff)
+	wardenRoutes.Post("/competitions/:id/staff", middleware.AuthRequired, warden.AddCompetitionStaff)
+	wardenRoutes.Delete("/competitions/:id/staff/:staffId", middleware.AuthRequired, warden.RemoveCompetitionStaff)
+	wardenRoutes.Get("/competitions/:id/export", middleware.AuthRequired, warden.ExportCompetitionData)
+	wardenRoutes.Get("/competitions/:id/issues", middleware.AuthRequired, warden.GetCompetitionIssues)
+	wardenRoutes.Patch("/competitions/:id/issues/:issueId", middleware.AuthRequired, warden.UpdateCompetitionIssue)
+
+	// ─── Media & Challenge File Upload Endpoints ──────────────────────────
+	wardenRoutes.Post("/uploads/favicon", middleware.AuthRequired, warden.UploadFavicon)
+	wardenRoutes.Get("/media/:filename", middleware.AuthRequired, warden.GetMedia)
+	wardenRoutes.Get("/attachments/:filename", middleware.AuthRequired, warden.GetAttachment)
+
+	challengeUploadRoutes := api.Group("/challenges")
+	challengeUploadRoutes.Post("/upload-docker-tar", middleware.AuthRequired, warden.UploadDockerTar)
+	challengeUploadRoutes.Delete("/upload-docker-tar/:uploadId", middleware.AuthRequired, warden.DeleteDockerTar)
+	challengeUploadRoutes.Post("/upload-attachment", middleware.AuthRequired, warden.UploadAttachment)
+
+	// Graceful shutdown
+	sigChan := make(chan os.Signal, 1)
+	signal.Notify(sigChan, os.Interrupt, syscall.SIGTERM)
+
+	go func() {
+		<-sigChan
+		log.Println("[Config-Backend] Gracefully shutting down...")
+		_ = app.Shutdown()
+	}()
+
+	// Launch background wave scheduler
+	warden.StartWaveScheduler()
+
+	addr := fmt.Sprintf(":%s", cfg.Port)
+	log.Printf("[Config-Backend] ExoQuest Competition Config service listening on %s (Environment: %s)", addr, cfg.NodeEnv)
+	if err := app.Listen(addr); err != nil {
+		log.Printf("[Config-Backend] Server error: %v", err)
+	}
+}

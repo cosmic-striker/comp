@@ -1,0 +1,14 @@
+node_modules/
+.next/
+out/
+dist/
+.DS_Store
+*.log
+
+# Context7 MCP
+.vscode/mcp.json
+
+# Graphify & AI Agents
+graphify-out/
+.agents/
+ 

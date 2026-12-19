@@ -1,0 +1,27 @@
+# =============================================================================
+# ExoQuest Competition Database - Self-Initializing Local PostgreSQL Docker Image
+# Port: 5433 | Database: exoquest_competition | User: exoquest_comp_admin
+# =============================================================================
+FROM postgres:16-alpine
+
+LABEL maintainer="ExoQuest Competition Team <dev@exoquest.dev>"
+LABEL description="PostgreSQL container with all competition schema migrations (no demo or mock data)."
+
+# Default Environment Variables. POSTGRES_PASSWORD must be supplied at runtime
+# (e.g. via COMP_POSTGRES_PASSWORD in docker-compose / .env).
+ENV POSTGRES_USER=exoquest_comp_admin
+ENV POSTGRES_DB=exoquest_competition
+
+# 00: Initialize Extensions
+COPY init-extensions.sql /docker-entrypoint-initdb.d/00_init_extensions.sql
+
+# 01-06: Sequential Competition Schema Migrations (all of them, in order)
+COPY migrations/000001_create_competition_schema.up.sql           /docker-entrypoint-initdb.d/01_create_competition_schema.sql
+COPY migrations/000002_competition_enhancements.up.sql            /docker-entrypoint-initdb.d/02_competition_enhancements.sql
+COPY migrations/000003_add_competition_verification_tokens.up.sql /docker-entrypoint-initdb.d/03_add_competition_verification_tokens.sql
+COPY migrations/000003_organizer_console.up.sql                    /docker-entrypoint-initdb.d/04_organizer_console.sql
+COPY migrations/000004_add_missing_competition_tables.up.sql      /docker-entrypoint-initdb.d/05_add_missing_competition_tables.sql
+COPY migrations/000005_reconcile_live_competition_schema.up.sql   /docker-entrypoint-initdb.d/06_reconcile_live_competition_schema.sql
+COPY migrations/000006_platform_admins.up.sql                     /docker-entrypoint-initdb.d/07_platform_admins.sql
+
+EXPOSE 5432

@@ -1,0 +1,23 @@
+# Binaries
+bin/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+
+# Test and coverage artifacts
+*.out
+*.test
+coverage.txt
+
+# IDEs & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Graphify & AI Agents
+graphify-out/
+.agents/

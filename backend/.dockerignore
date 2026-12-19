@@ -1,0 +1,7 @@
+# never send env files (secrets) into the build context; keep the template
+.env*
+!.env.example
+.git
+bin/
+*.exe
+.gocache/

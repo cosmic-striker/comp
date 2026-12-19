@@ -1,0 +1,13 @@
+node_modules
+.next
+out
+.git
+.gitignore
+.env*.local
+.env.local
+.env.prod
+.env.dev
+README.md
+.DS_Store
+*.log
+.vscode

@@ -1,0 +1,15 @@
+.git
+.gitignore
+README.md
+# never send env files (secrets) into the build context; keep the template
+.env*
+!.env.example
+bin/
+server
+*.exe
+*.test
+*.out
+.DS_Store
+*.log
+.vscode
+uploads/

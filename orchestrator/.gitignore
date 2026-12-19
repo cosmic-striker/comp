@@ -1,0 +1,13 @@
+*.exe
+*.bin
+orchestrator_linux
+*.log
+*.test
+*.out
+coverage.*
+data/
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db

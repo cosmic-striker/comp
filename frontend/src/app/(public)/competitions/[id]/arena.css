@@ -1,0 +1,109 @@
+/*
+ * Participant competition presentation layer.
+ * Every rule is scoped to [data-arena], which exists only on competition pages
+ * (a wrapper in competitions/[id]/layout.tsx and, for portals, <body>).
+ * Apex pages and shared files are never matched.
+ */
+
+[data-arena] {
+  /* One family. Mono is deliberately re-pointed to the same face. */
+  --font-sans: "Space Grotesk", system-ui, sans-serif;
+  --font-mono: "Space Grotesk", system-ui, sans-serif;
+
+  /* Blue identity: remap the hues competition components hard-code. */
+  --color-primary: #3b82f6;
+  --color-primary-hover: #60a5fa;
+  --color-action: #3b82f6;
+  --color-action-hover: #60a5fa;
+  --color-secondary: #3b82f6;
+
+  --color-cyan-200: #bfdbfe;
+  --color-cyan-300: #93c5fd;
+  --color-cyan-400: #60a5fa;
+  --color-cyan-500: #3b82f6;
+  --color-cyan-600: #2563eb;
+  --color-sky-300: #93c5fd;
+  --color-sky-400: #60a5fa;
+  --color-sky-500: #3b82f6;
+  --color-indigo-300: #93c5fd;
+  --color-indigo-400: #60a5fa;
+  --color-indigo-500: #3b82f6;
+  --color-indigo-600: #2563eb;
+  --color-purple-300: #93c5fd;
+  --color-purple-400: #60a5fa;
+  --color-purple-500: #3b82f6;
+  --color-purple-600: #2563eb;
+  --color-violet-400: #60a5fa;
+  --color-violet-500: #3b82f6;
+  --color-fuchsia-400: #60a5fa;
+  --color-fuchsia-500: #3b82f6;
+
+  --arena-ring: #60a5fa;
+  --arena-border: rgba(255, 255, 255, 0.08);
+}
+
+[data-arena],
+[data-arena] *:not(svg):not(svg *) {
+  font-family: "Space Grotesk", system-ui, sans-serif !important;
+}
+
+[data-arena] {
+  font-variant-numeric: tabular-nums;
+  text-rendering: optimizeLegibility;
+}
+
+/* Sentence case and normal tracking: no shouting labels. */
+[data-arena] .uppercase { text-transform: none !important; }
+[data-arena] .tracking-wider,
+[data-arena] .tracking-widest,
+[data-arena] [class*="tracking-["] { letter-spacing: 0.01em !important; }
+[data-arena] .font-black,
+[data-arena] .font-extrabold { font-weight: 600 !important; }
+
+/* Readable floor for micro text. */
+[data-arena] [class*="text-[9px]"],
+[data-arena] [class*="text-[10px]"],
+[data-arena] [class*="text-[11px]"] { font-size: 12px !important; line-height: 1.4 !important; }
+
+/* Flat surfaces: no glow, no blur, restrained radii. */
+[data-arena] [class*="shadow-["],
+[data-arena] .shadow-lg,
+[data-arena] .shadow-xl,
+[data-arena] .shadow-2xl { box-shadow: none !important; }
+[data-arena] [class*="backdrop-blur"] { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+[data-arena] [class*="blur-3xl"],
+[data-arena] [class*="blur-[1"],
+[data-arena] [class*="blur-[2"] { display: none !important; }
+[data-arena] .rounded-3xl { border-radius: 12px !important; }
+[data-arena] .rounded-2xl { border-radius: 10px !important; }
+[data-arena] .rounded-xl { border-radius: 8px !important; }
+[data-arena] .rounded-lg { border-radius: 6px !important; }
+[data-arena] .animate-pulse:not([class*="bg-white"]):not([class*="skeleton"]) { animation: none !important; }
+
+/* Dialogs and slide-overs keep a single soft elevation. */
+[data-arena] [role="dialog"] { box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5) !important; }
+
+/* Focus: always visible, blue. */
+[data-arena] :focus-visible {
+  outline: 2px solid var(--arena-ring) !important;
+  outline-offset: 2px !important;
+  border-radius: 4px;
+}
+
+/* Text selection and scrollbars carry the palette. */
+[data-arena] ::selection { background: rgba(59, 130, 246, 0.35); color: #fff; }
+[data-arena] ::-webkit-scrollbar-thumb:hover { background: #3b82f6; }
+
+/* Minimum comfortable hit area for controls on touch screens. */
+@media (pointer: coarse) {
+  [data-arena] button,
+  [data-arena] [role="button"],
+  [data-arena] a.arena-hit { min-height: 40px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-arena] *, [data-arena] *::before, [data-arena] *::after {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+}
