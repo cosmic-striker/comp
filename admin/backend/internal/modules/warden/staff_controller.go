@@ -248,6 +248,13 @@ func CheckWardenOrStaffAccessWithContext(c *fiber.Ctx, compID string, allowedRol
 }
 
 // GetCompetitionStaff lists all assigned wardens and moderators for a competition
+// @Summary      List Competition Staff
+// @Tags         warden staff
+// @Security     BearerAuth
+// @Produce      json
+// @Param        id path string true "Competition ID"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /warden/competitions/{id}/staff [get]
 func GetCompetitionStaff(c *fiber.Ctx) error {
 	id := c.Params("id")
 
@@ -287,6 +294,15 @@ func GetCompetitionStaff(c *fiber.Ctx) error {
 }
 
 // AddCompetitionStaff adds or updates a warden or moderator for the competition
+// @Summary      Add Competition Staff
+// @Tags         warden staff
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        id path string true "Competition ID"
+// @Param        request body map[string]interface{} true "Request payload"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /warden/competitions/{id}/staff [post]
 func AddCompetitionStaff(c *fiber.Ctx) error {
 	id := c.Params("id")
 
@@ -398,6 +414,14 @@ func AddCompetitionStaff(c *fiber.Ctx) error {
 }
 
 // RemoveCompetitionStaff removes a staff member from the tournament
+// @Summary      Remove Competition Staff
+// @Tags         warden staff
+// @Security     BearerAuth
+// @Produce      json
+// @Param        id path string true "Competition ID"
+// @Param        staffId path string true "Staff ID"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /warden/competitions/{id}/staff/{staffId} [delete]
 func RemoveCompetitionStaff(c *fiber.Ctx) error {
 	id := c.Params("id")
 	staffID := c.Params("staffId")

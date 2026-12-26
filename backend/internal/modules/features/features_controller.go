@@ -62,6 +62,11 @@ var defaultState = FeatureStatePayload{
 	},
 }
 
+// @Summary      List Platform Features
+// @Tags         content
+// @Produce      json
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /features [get]
 func GetFeatures(c *fiber.Ctx) error {
 	return c.JSON(defaultState)
 }

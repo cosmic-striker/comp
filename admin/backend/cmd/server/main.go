@@ -9,6 +9,7 @@ import (
 	"syscall"
 	"time"
 
+	_ "github.com/ExoQuest/exoquest-competition-config-backend-go/docs"
 	"github.com/ExoQuest/exoquest-competition-config-backend-go/internal/config"
 	"github.com/ExoQuest/exoquest-competition-config-backend-go/internal/database"
 	"github.com/ExoQuest/exoquest-competition-config-backend-go/internal/middleware"
@@ -17,7 +18,20 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/logger"
 	"github.com/gofiber/fiber/v2/middleware/recover"
+	"github.com/gofiber/swagger"
 )
+
+// @title                      ExoQuest Competition Config & Admin API
+// @version                    1.0
+// @description                REST API documentation for the ExoQuest Competition Warden and Platform Admin services.
+// @host                       localhost:5006
+// @BasePath                   /api
+// @schemes                    http https
+//
+// @securityDefinitions.apikey BearerAuth
+// @in                         header
+// @name                       Authorization
+// @description                Type "Bearer" followed by a space and your JWT token.
 
 func main() {
 	cfg := config.LoadConfig()
@@ -84,6 +98,9 @@ func main() {
 			"environment": cfg.NodeEnv,
 		})
 	})
+
+	// Swagger UI
+	app.Get("/swagger/*", swagger.HandlerDefault)
 
 	// API Root Group
 	api := app.Group("/api")

@@ -90,6 +90,12 @@ func normalizeDifficulty(diff string) string {
 	}
 }
 
+// @Summary      Check Competition Subdomain Availability
+// @Tags         competitions
+// @Produce      json
+// @Param        slug path string true "Competition subdomain slug"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /competitions/subdomain-check/{slug} [get]
 func SubdomainCheck(c *fiber.Ctx) error {
 	rawSlug := strings.ToLower(strings.TrimSpace(c.Params("slug")))
 	if !slugRegex.MatchString(rawSlug) {
@@ -127,6 +133,14 @@ func SubdomainCheck(c *fiber.Ctx) error {
 	})
 }
 
+// @Summary      Create Warden Competition
+// @Tags         warden competitions
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        request body map[string]interface{} true "Request payload"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /warden/competitions [post]
 func CreateCompetition(c *fiber.Ctx) error {
 	userID, _ := c.Locals("userId").(string)
 	userEmail, _ := c.Locals("userEmail").(string)
@@ -334,6 +348,12 @@ func CreateCompetition(c *fiber.Ctx) error {
 	})
 }
 
+// @Summary      List My Competitions
+// @Tags         warden competitions
+// @Security     BearerAuth
+// @Produce      json
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /warden/my-competitions [get]
 func GetMyCompetitions(c *fiber.Ctx) error {
 	userID, ok := c.Locals("userId").(string)
 	if !ok || userID == "" {
@@ -409,6 +429,13 @@ func GetMyCompetitions(c *fiber.Ctx) error {
 	return c.JSON(list)
 }
 
+// @Summary      Get Warden Competition
+// @Tags         warden competitions
+// @Security     BearerAuth
+// @Produce      json
+// @Param        id path string true "Competition ID"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /warden/competitions/{id} [get]
 func GetCompetition(c *fiber.Ctx) error {
 	id := c.Params("id")
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -476,6 +503,15 @@ func GetCompetition(c *fiber.Ctx) error {
 	})
 }
 
+// @Summary      Update Warden Competition
+// @Tags         warden competitions
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        id path string true "Competition ID"
+// @Param        request body map[string]interface{} true "Request payload"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /warden/competitions/{id} [patch]
 func PatchCompetition(c *fiber.Ctx) error {
 	userID, ok := c.Locals("userId").(string)
 	if !ok || userID == "" {
@@ -599,6 +635,13 @@ func PatchCompetition(c *fiber.Ctx) error {
 	return c.JSON(updated)
 }
 
+// @Summary      List Competition Challenges
+// @Tags         warden challenges
+// @Security     BearerAuth
+// @Produce      json
+// @Param        id path string true "Competition ID"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /warden/competitions/{id}/challenges [get]
 func GetChallenges(c *fiber.Ctx) error {
 	id := c.Params("id")
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
@@ -722,6 +765,15 @@ func GetChallenges(c *fiber.Ctx) error {
 	return c.JSON(list)
 }
 
+// @Summary      Create Competition Challenge
+// @Tags         warden challenges
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        id path string true "Competition ID"
+// @Param        request body map[string]interface{} true "Request payload"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /warden/competitions/{id}/challenges [post]
 func CreateChallenge(c *fiber.Ctx) error {
 	userID, ok := c.Locals("userId").(string)
 	if !ok || userID == "" {
@@ -935,6 +987,16 @@ func CreateChallenge(c *fiber.Ctx) error {
 	return c.Status(fiber.StatusCreated).JSON(req)
 }
 
+// @Summary      Update Competition Challenge
+// @Tags         warden challenges
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        id path string true "Competition ID"
+// @Param        challengeId path string true "Challenge ID"
+// @Param        request body map[string]interface{} true "Request payload"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /warden/competitions/{id}/challenges/{challengeId} [patch]
 func PatchChallenge(c *fiber.Ctx) error {
 	userID, ok := c.Locals("userId").(string)
 	if !ok || userID == "" {
@@ -1084,6 +1146,14 @@ func PatchChallenge(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{"message": "Challenge updated successfully"})
 }
 
+// @Summary      Delete Competition Challenge
+// @Tags         warden challenges
+// @Security     BearerAuth
+// @Produce      json
+// @Param        id path string true "Competition ID"
+// @Param        challengeId path string true "Challenge ID"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /warden/competitions/{id}/challenges/{challengeId} [delete]
 func DeleteChallenge(c *fiber.Ctx) error {
 	userID, ok := c.Locals("userId").(string)
 	if !ok || userID == "" {
@@ -1113,6 +1183,13 @@ func DeleteChallenge(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{"message": "Challenge deleted"})
 }
 
+// @Summary      List Competition Waves
+// @Tags         warden waves
+// @Security     BearerAuth
+// @Produce      json
+// @Param        id path string true "Competition ID"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /warden/competitions/{id}/waves [get]
 func GetWaves(c *fiber.Ctx) error {
 	id := c.Params("id")
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -1157,6 +1234,15 @@ func GetWaves(c *fiber.Ctx) error {
 	return c.JSON(waves)
 }
 
+// @Summary      Create Competition Wave
+// @Tags         warden waves
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        id path string true "Competition ID"
+// @Param        request body map[string]interface{} true "Request payload"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /warden/competitions/{id}/waves [post]
 func CreateWave(c *fiber.Ctx) error {
 	userID, ok := c.Locals("userId").(string)
 	if !ok || userID == "" {
@@ -1266,6 +1352,14 @@ func CreateWave(c *fiber.Ctx) error {
 	})
 }
 
+// @Summary      Delete Competition Wave
+// @Tags         warden waves
+// @Security     BearerAuth
+// @Produce      json
+// @Param        id path string true "Competition ID"
+// @Param        waveId path string true "Wave ID"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /warden/competitions/{id}/waves/{waveId} [delete]
 func DeleteWave(c *fiber.Ctx) error {
 	userID, ok := c.Locals("userId").(string)
 	if !ok || userID == "" {
@@ -1295,6 +1389,13 @@ func DeleteWave(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{"message": "Wave deleted"})
 }
 
+// @Summary      List Competition Announcements
+// @Tags         warden announcements
+// @Security     BearerAuth
+// @Produce      json
+// @Param        id path string true "Competition ID"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /warden/competitions/{id}/announcements [get]
 func GetAnnouncements(c *fiber.Ctx) error {
 	id := c.Params("id")
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -1341,6 +1442,15 @@ func GetAnnouncements(c *fiber.Ctx) error {
 	return c.JSON(list)
 }
 
+// @Summary      Create Competition Announcement
+// @Tags         warden announcements
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        id path string true "Competition ID"
+// @Param        request body map[string]interface{} true "Request payload"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /warden/competitions/{id}/announcements [post]
 func CreateAnnouncement(c *fiber.Ctx) error {
 	userID, ok := c.Locals("userId").(string)
 	if !ok || userID == "" {
@@ -1403,6 +1513,13 @@ func CreateAnnouncement(c *fiber.Ctx) error {
 	})
 }
 
+// @Summary      Get Competition Anti-Cheat Settings
+// @Tags         warden competitions
+// @Security     BearerAuth
+// @Produce      json
+// @Param        id path string true "Competition ID"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /warden/competitions/{id}/anti-cheat [get]
 func GetAntiCheat(c *fiber.Ctx) error {
 	userID, ok := c.Locals("userId").(string)
 	if !ok || userID == "" {
@@ -1449,6 +1566,13 @@ func GetAntiCheat(c *fiber.Ctx) error {
 	return c.JSON(list)
 }
 
+// @Summary      Export Competition Data
+// @Tags         warden competitions
+// @Security     BearerAuth
+// @Produce      json
+// @Param        id path string true "Competition ID"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /warden/competitions/{id}/export [get]
 func ExportCompetitionData(c *fiber.Ctx) error {
 	userID, ok := c.Locals("userId").(string)
 	if !ok || userID == "" {

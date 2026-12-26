@@ -176,6 +176,14 @@ func uniqueViolation(err error) bool {
 
 // CreateCompetition creates an approved competition directly (admin-created, no host request).
 // POST /api/admin/competitions
+// @Summary      Create Competition
+// @Tags         admin competitions
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        request body map[string]interface{} true "Request payload"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /admin/competitions [post]
 func CreateCompetition(c *fiber.Ctx) error {
 	var in competitionInput
 	if err := c.BodyParser(&in); err != nil {
@@ -286,6 +294,15 @@ func applyOptional(ctx context.Context, db execer, id string, in *competitionInp
 
 // UpdateCompetition updates editable competition fields (whitelisted columns only).
 // PUT|PATCH /api/admin/competitions/:id
+// @Summary      Update Competition
+// @Tags         admin competitions
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        id path string true "Competition ID"
+// @Param        request body map[string]interface{} true "Request payload"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /admin/competitions/{id} [put]
 func UpdateCompetition(c *fiber.Ctx) error {
 	var in competitionInput
 	if err := c.BodyParser(&in); err != nil {
@@ -373,6 +390,13 @@ func UpdateCompetition(c *fiber.Ctx) error {
 
 // DeleteCompetition soft-deletes a competition (status 'trashed'); teams, solves and audit data are kept.
 // DELETE /api/admin/competitions/:id
+// @Summary      Delete Competition
+// @Tags         admin competitions
+// @Security     BearerAuth
+// @Produce      json
+// @Param        id path string true "Competition ID"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /admin/competitions/{id} [delete]
 func DeleteCompetition(c *fiber.Ctx) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -391,6 +415,13 @@ func DeleteCompetition(c *fiber.Ctx) error {
 // ApproveCompetition approves a host request: competition becomes active, organizer credentials are
 // (re)issued, and the organizer is emailed only after everything is committed.
 // POST /api/admin/competitions/:id/approve  {username?, password?}
+// @Summary      Approve Competition
+// @Tags         admin competitions
+// @Security     BearerAuth
+// @Produce      json
+// @Param        id path string true "Competition ID"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /admin/competitions/{id}/approve [post]
 func ApproveCompetition(c *fiber.Ctx) error {
 	var req struct {
 		Username string `json:"username"`
@@ -500,6 +531,13 @@ func ApproveCompetition(c *fiber.Ctx) error {
 
 // RejectCompetition rejects a host request.
 // POST /api/admin/competitions/:id/reject  {reason}
+// @Summary      Reject Competition
+// @Tags         admin competitions
+// @Security     BearerAuth
+// @Produce      json
+// @Param        id path string true "Competition ID"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /admin/competitions/{id}/reject [post]
 func RejectCompetition(c *fiber.Ctx) error {
 	var body struct {
 		Reason string `json:"reason"`
@@ -556,6 +594,12 @@ const maxCMSBytes = 256 * 1024
 
 // GetCompetitionCms returns the homepage CMS content.
 // GET /api/admin/competitions-cms
+// @Summary      Get Competitions Homepage CMS
+// @Tags         admin competitions
+// @Security     BearerAuth
+// @Produce      json
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /admin/competitions-cms [get]
 func GetCompetitionCms(c *fiber.Ctx) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -573,6 +617,14 @@ func GetCompetitionCms(c *fiber.Ctx) error {
 
 // UpdateCompetitionCms stores the homepage CMS content (a JSON object, max 256 KB).
 // PUT /api/admin/competitions-cms
+// @Summary      Update Competitions Homepage CMS
+// @Tags         admin competitions
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        request body map[string]interface{} true "Request payload"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /admin/competitions-cms [put]
 func UpdateCompetitionCms(c *fiber.Ctx) error {
 	body := c.Body()
 	if len(body) > maxCMSBytes {

@@ -1,0 +1,1225 @@
+basePath: /api
+host: localhost:5006
+info:
+  contact: {}
+  description: REST API documentation for the ExoQuest Competition Warden and Platform
+    Admin services.
+  title: ExoQuest Competition Config & Admin API
+  version: "1.0"
+paths:
+  /admin/competitions:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Request payload
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties: true
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Create Competition
+      tags:
+      - admin competitions
+  /admin/competitions-cms:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get Competitions Homepage CMS
+      tags:
+      - admin competitions
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Request payload
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties: true
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Update Competitions Homepage CMS
+      tags:
+      - admin competitions
+  /admin/competitions/{id}:
+    delete:
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Delete Competition
+      tags:
+      - admin competitions
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Request payload
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties: true
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Update Competition
+      tags:
+      - admin competitions
+  /admin/competitions/{id}/approve:
+    post:
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Approve Competition
+      tags:
+      - admin competitions
+  /admin/competitions/{id}/reject:
+    post:
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Reject Competition
+      tags:
+      - admin competitions
+  /admin/login:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Request payload
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties: true
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Admin Login
+      tags:
+      - admin auth
+  /admin/logout:
+    post:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Admin Logout
+      tags:
+      - admin auth
+  /admin/me:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get Current Admin
+      tags:
+      - admin auth
+  /challenges/upload-attachment:
+    post:
+      consumes:
+      - multipart/form-data
+      parameters:
+      - description: Uploaded file
+        in: formData
+        name: file
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Upload Challenge Attachment
+      tags:
+      - warden uploads
+  /challenges/upload-docker-tar:
+    post:
+      consumes:
+      - multipart/form-data
+      parameters:
+      - description: Uploaded file
+        in: formData
+        name: file
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Upload Challenge Docker Tar
+      tags:
+      - warden uploads
+  /challenges/upload-docker-tar/{uploadId}:
+    delete:
+      parameters:
+      - description: Upload ID
+        in: path
+        name: uploadId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Delete Challenge Docker Tar
+      tags:
+      - warden uploads
+  /competitions/{id}/issues:
+    get:
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List Competition Issues
+      tags:
+      - competitions issues
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Request payload
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties: true
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Report Competition Issue
+      tags:
+      - competitions issues
+  /competitions/{id}/issues/{issueId}:
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Issue ID
+        in: path
+        name: issueId
+        required: true
+        type: string
+      - description: Request payload
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties: true
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Update Competition Issue
+      tags:
+      - competitions issues
+  /competitions/{id}/wardens:
+    get:
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List Competition Wardens
+      tags:
+      - competitions staff
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Request payload
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties: true
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Create Competition Warden
+      tags:
+      - competitions staff
+  /competitions/{id}/wardens/{wardenId}:
+    delete:
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Warden ID
+        in: path
+        name: wardenId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Delete Competition Warden
+      tags:
+      - competitions staff
+  /competitions/organizer/change-credentials:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Request payload
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties: true
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Change Organizer Credentials
+      tags:
+      - competitions auth
+  /competitions/organizer/login:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Request payload
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties: true
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Organizer Login
+      tags:
+      - competitions auth
+  /competitions/organizer/logout:
+    post:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Organizer Logout
+      tags:
+      - competitions auth
+  /competitions/organizer/me:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get Current Organizer
+      tags:
+      - competitions auth
+  /competitions/organizer/verify-token:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Request payload
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties: true
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Verify Organizer Token
+      tags:
+      - competitions auth
+  /competitions/request:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Request payload
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties: true
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Submit Competition Host Request
+      tags:
+      - competitions
+  /competitions/resend-verification:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Request payload
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties: true
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Resend Competition Verification Email
+      tags:
+      - competitions
+  /competitions/subdomain-check/{slug}:
+    get:
+      parameters:
+      - description: Competition subdomain slug
+        in: path
+        name: slug
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Check Competition Subdomain Availability
+      tags:
+      - competitions
+  /competitions/verify-email-token:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Request payload
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties: true
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Verify Competition Email Token
+      tags:
+      - competitions
+  /uploads/{competitionId}/{filename}:
+    get:
+      parameters:
+      - description: Competition ID
+        in: path
+        name: competitionId
+        required: true
+        type: string
+      - description: Attachment filename
+        in: path
+        name: filename
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Download Challenge Attachment
+      tags:
+      - warden uploads
+  /warden/attachments/{filename}:
+    get:
+      parameters:
+      - description: Attachment filename
+        in: path
+        name: filename
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get Competition Attachment
+      tags:
+      - warden uploads
+  /warden/competitions:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Request payload
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties: true
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Create Warden Competition
+      tags:
+      - warden competitions
+  /warden/competitions/{id}:
+    get:
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get Warden Competition
+      tags:
+      - warden competitions
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Request payload
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties: true
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Update Warden Competition
+      tags:
+      - warden competitions
+  /warden/competitions/{id}/announcements:
+    get:
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List Competition Announcements
+      tags:
+      - warden announcements
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Request payload
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties: true
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Create Competition Announcement
+      tags:
+      - warden announcements
+  /warden/competitions/{id}/anti-cheat:
+    get:
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get Competition Anti-Cheat Settings
+      tags:
+      - warden competitions
+  /warden/competitions/{id}/challenges:
+    get:
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List Competition Challenges
+      tags:
+      - warden challenges
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Request payload
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties: true
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Create Competition Challenge
+      tags:
+      - warden challenges
+  /warden/competitions/{id}/challenges/{challengeId}:
+    delete:
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Challenge ID
+        in: path
+        name: challengeId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Delete Competition Challenge
+      tags:
+      - warden challenges
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Challenge ID
+        in: path
+        name: challengeId
+        required: true
+        type: string
+      - description: Request payload
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties: true
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Update Competition Challenge
+      tags:
+      - warden challenges
+  /warden/competitions/{id}/export:
+    get:
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Export Competition Data
+      tags:
+      - warden competitions
+  /warden/competitions/{id}/staff:
+    get:
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List Competition Staff
+      tags:
+      - warden staff
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Request payload
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties: true
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Add Competition Staff
+      tags:
+      - warden staff
+  /warden/competitions/{id}/staff/{staffId}:
+    delete:
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Staff ID
+        in: path
+        name: staffId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Remove Competition Staff
+      tags:
+      - warden staff
+  /warden/competitions/{id}/waves:
+    get:
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List Competition Waves
+      tags:
+      - warden waves
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Request payload
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties: true
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Create Competition Wave
+      tags:
+      - warden waves
+  /warden/competitions/{id}/waves/{waveId}:
+    delete:
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Wave ID
+        in: path
+        name: waveId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Delete Competition Wave
+      tags:
+      - warden waves
+  /warden/competitions/{id}/waves/{waveId}/release:
+    post:
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Wave ID
+        in: path
+        name: waveId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Release Competition Wave Now
+      tags:
+      - warden waves
+  /warden/media/{filename}:
+    get:
+      parameters:
+      - description: Media filename
+        in: path
+        name: filename
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get Competition Media
+      tags:
+      - warden uploads
+  /warden/my-competitions:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List My Competitions
+      tags:
+      - warden competitions
+  /warden/upload-attachment:
+    post:
+      consumes:
+      - multipart/form-data
+      parameters:
+      - description: Uploaded file
+        in: formData
+        name: file
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Upload Challenge Attachment
+      tags:
+      - warden uploads
+  /warden/uploads/favicon:
+    post:
+      consumes:
+      - multipart/form-data
+      parameters:
+      - description: Uploaded file
+        in: formData
+        name: file
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Upload Competition Favicon
+      tags:
+      - warden uploads
+schemes:
+- http
+- https
+securityDefinitions:
+  BearerAuth:
+    description: Type "Bearer" followed by a space and your JWT token.
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"

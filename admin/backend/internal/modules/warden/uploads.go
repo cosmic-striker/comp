@@ -19,6 +19,14 @@ const dockerTarDir = "uploads/docker-tars"
 const attachmentDir = "uploads/attachments"
 
 // UploadDockerTar — POST /api/challenges/upload-docker-tar
+// @Summary      Upload Challenge Docker Tar
+// @Tags         warden uploads
+// @Security     BearerAuth
+// @Accept       multipart/form-data
+// @Produce      json
+// @Param        file formData file true "Uploaded file"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /challenges/upload-docker-tar [post]
 func UploadDockerTar(c *fiber.Ctx) error {
 	file, err := c.FormFile("dockerTar")
 	if err != nil {
@@ -61,6 +69,13 @@ func UploadDockerTar(c *fiber.Ctx) error {
 }
 
 // DeleteDockerTar — DELETE /api/challenges/upload-docker-tar/:uploadId
+// @Summary      Delete Challenge Docker Tar
+// @Tags         warden uploads
+// @Security     BearerAuth
+// @Produce      json
+// @Param        uploadId path string true "Upload ID"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /challenges/upload-docker-tar/{uploadId} [delete]
 func DeleteDockerTar(c *fiber.Ctx) error {
 	uploadID := filepath.Base(strings.TrimSpace(c.Params("uploadId")))
 	if uploadID == "" {
@@ -136,6 +151,14 @@ func authorizeLegacyMediaServe(c *fiber.Ctx, compID string) (int, string) {
 }
 
 // UploadAttachment — POST /api/challenges/upload-attachment
+// @Summary      Upload Challenge Attachment
+// @Tags         warden uploads
+// @Security     BearerAuth
+// @Accept       multipart/form-data
+// @Produce      json
+// @Param        file formData file true "Uploaded file"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /challenges/upload-attachment [post]
 func UploadAttachment(c *fiber.Ctx) error {
 	compID, status, message := resolveLegacyUploadCompetition(c)
 	if status != 0 {
@@ -184,6 +207,13 @@ func UploadAttachment(c *fiber.Ctx) error {
 }
 
 // GetAttachment — GET /api/warden/attachments/:filename
+// @Summary      Get Competition Attachment
+// @Tags         warden uploads
+// @Security     BearerAuth
+// @Produce      json
+// @Param        filename path string true "Attachment filename"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /warden/attachments/{filename} [get]
 func GetAttachment(c *fiber.Ctx) error {
 	name := c.Params("filename")
 	if name == "" || filepath.Base(name) != name || strings.ContainsAny(name, `/\`) || strings.ContainsRune(name, 0) {
@@ -227,6 +257,14 @@ func GetAttachment(c *fiber.Ctx) error {
 }
 
 // GetChallengeAttachment — GET /api/uploads/:competitionId/:filename
+// @Summary      Download Challenge Attachment
+// @Tags         warden uploads
+// @Security     BearerAuth
+// @Produce      json
+// @Param        competitionId path string true "Competition ID"
+// @Param        filename path string true "Attachment filename"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /uploads/{competitionId}/{filename} [get]
 func GetChallengeAttachment(c *fiber.Ctx) error {
 	userID, _ := c.Locals("userId").(string)
 	if userID == "" {
@@ -286,6 +324,14 @@ func GetChallengeAttachment(c *fiber.Ctx) error {
 }
 
 // UploadFavicon — POST /api/warden/uploads/favicon
+// @Summary      Upload Competition Favicon
+// @Tags         warden uploads
+// @Security     BearerAuth
+// @Accept       multipart/form-data
+// @Produce      json
+// @Param        file formData file true "Uploaded file"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /warden/uploads/favicon [post]
 func UploadFavicon(c *fiber.Ctx) error {
 	compID, status, message := resolveLegacyUploadCompetition(c)
 	if status != 0 {
@@ -346,6 +392,13 @@ func UploadFavicon(c *fiber.Ctx) error {
 }
 
 // GetMedia — GET /api/warden/media/:filename
+// @Summary      Get Competition Media
+// @Tags         warden uploads
+// @Security     BearerAuth
+// @Produce      json
+// @Param        filename path string true "Media filename"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /warden/media/{filename} [get]
 func GetMedia(c *fiber.Ctx) error {
 	filename := c.Params("filename")
 	if filename == "" || filepath.Base(filename) != filename || strings.ContainsAny(filename, `/\`) || strings.ContainsRune(filename, 0) {

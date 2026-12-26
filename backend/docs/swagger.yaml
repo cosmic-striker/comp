@@ -1,0 +1,944 @@
+basePath: /api
+host: localhost:5002
+info:
+  contact: {}
+  description: REST API documentation for the ExoQuest Competition Arena.
+  title: ExoQuest Competition Arena API
+  version: "1.0"
+paths:
+  /auth/logout:
+    post:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Participant Logout
+      tags:
+      - participant auth
+  /auth/me:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get Current Participant
+      tags:
+      - participant auth
+  /competitions:
+    get:
+      description: Retrieves all active, past, and upcoming CTF competitions
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Competitions list
+          schema:
+            additionalProperties: true
+            type: object
+      summary: List Competitions
+      tags:
+      - competitions
+  /competitions-cms/homepage:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Get Competitions Homepage CMS
+      tags:
+      - content
+  /competitions/{id}:
+    get:
+      description: Retrieves details of a competition by ID
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Competition details
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Get Competition Details
+      tags:
+      - competitions
+  /competitions/{id}/issues:
+    get:
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      summary: List Competition Issues
+      tags:
+      - competitions issues
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Request payload
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties: true
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Report Competition Issue
+      tags:
+      - competitions issues
+  /competitions/{id}/issues/{issueId}:
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Issue ID
+        in: path
+        name: issueId
+        required: true
+        type: string
+      - description: Request payload
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties: true
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Update Competition Issue
+      tags:
+      - competitions issues
+  /competitions/{id}/participants:
+    get:
+      description: Retrieves enrolled individual participants
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Participants list
+          schema:
+            additionalProperties: true
+            type: object
+      summary: List Competition Participants
+      tags:
+      - competitions
+  /competitions/{id}/register:
+    post:
+      description: Registers current authenticated user for a competition
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Registered successfully
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Already registered or closed
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Register Solo Participant
+      tags:
+      - competitions
+  /competitions/{id}/register-team:
+    post:
+      description: Registers a team for a team-based competition
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Team registered
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Register Team in Competition
+      tags:
+      - competitions
+  /competitions/{id}/scoreboard:
+    get:
+      description: Retrieves live rank, score, and solve timeline for competition
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Live scoreboard
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Get Competition Scoreboard
+      tags:
+      - competitions
+  /competitions/{id}/submit:
+    post:
+      consumes:
+      - application/json
+      description: Submits a flag during an active competition event
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Submission result
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Submit Flag in Competition
+      tags:
+      - competitions
+  /competitions/{id}/teams:
+    get:
+      description: Retrieves teams enrolled in a competition
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Teams list
+          schema:
+            additionalProperties: true
+            type: object
+      summary: List Competition Teams
+      tags:
+      - competitions
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Request payload
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties: true
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Create Team in Competition
+      tags:
+      - teams
+  /competitions/{id}/teams/{teamId}/leave:
+    post:
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Team ID
+        in: path
+        name: teamId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Leave Competition Team
+      tags:
+      - teams
+  /competitions/{id}/teams/join:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Request payload
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties: true
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Join Team in Competition
+      tags:
+      - teams
+  /competitions/{id}/teams/my:
+    get:
+      description: Retrieves the team that the user represents in this competition
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: User's competition team
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get User's Competition Team
+      tags:
+      - competitions
+  /competitions/{id}/teams/my/leave:
+    post:
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Leave My Team in Competition
+      tags:
+      - teams
+  /competitions/{id}/wardens:
+    get:
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List Competition Wardens
+      tags:
+      - competitions staff
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Request payload
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties: true
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Create Competition Warden
+      tags:
+      - competitions staff
+  /competitions/{id}/wardens/{wardenId}:
+    delete:
+      parameters:
+      - description: Competition ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Warden ID
+        in: path
+        name: wardenId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Delete Competition Warden
+      tags:
+      - competitions staff
+  /competitions/organizer/login:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Request payload
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties: true
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Organizer Login
+      tags:
+      - competitions auth
+  /competitions/organizer/logout:
+    post:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Organizer Logout
+      tags:
+      - competitions auth
+  /competitions/organizer/me:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get Current Organizer
+      tags:
+      - competitions auth
+  /competitions/organizer/verify-token:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Request payload
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties: true
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Verify Organizer Token
+      tags:
+      - competitions auth
+  /competitions/request:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Request payload
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties: true
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Submit Competition Host Request
+      tags:
+      - competitions
+  /competitions/resend-verification:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Request payload
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties: true
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Resend Competition Verification Email
+      tags:
+      - competitions
+  /competitions/subdomain-check/{slug}:
+    get:
+      parameters:
+      - description: Competition subdomain slug
+        in: path
+        name: slug
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Check Competition Subdomain Availability
+      tags:
+      - competitions
+  /competitions/verify-email-token:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Request payload
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties: true
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Verify Competition Email Token
+      tags:
+      - competitions
+  /features:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      summary: List Platform Features
+      tags:
+      - content
+  /notifications:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List Notifications
+      tags:
+      - notifications
+  /notifications/{id}/read:
+    patch:
+      parameters:
+      - description: Notification ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Mark Notification Read
+      tags:
+      - notifications
+  /notifications/read-all:
+    patch:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Mark All Notifications Read
+      tags:
+      - notifications
+  /notifications/unread-count:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get Unread Notification Count
+      tags:
+      - notifications
+  /participant/login:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Request payload
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties: true
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Participant Login
+      tags:
+      - participant auth
+  /participant/register:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Request payload
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties: true
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Register Participant
+      tags:
+      - participant auth
+  /participant/verify-email:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Request payload
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties: true
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success response
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Verify Participant Email
+      tags:
+      - participant auth
+  /teams:
+    get:
+      description: Retrieves all registered teams
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Teams list
+          schema:
+            additionalProperties: true
+            type: object
+      summary: List All Teams
+      tags:
+      - teams
+    post:
+      consumes:
+      - application/json
+      description: Registers a new team and assigns current user as captain
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Team created
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Create New Team
+      tags:
+      - teams
+  /teams/{id}:
+    get:
+      description: Retrieves a team roster, avatar, and captain details
+      parameters:
+      - description: Team ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Team information
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Get Team Details by ID
+      tags:
+      - teams
+  /teams/{id}/leave:
+    post:
+      description: Removes current user from the specified team
+      parameters:
+      - description: Team ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Left team successfully
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Leave Team
+      tags:
+      - teams
+  /teams/join-by-credentials:
+    post:
+      consumes:
+      - application/json
+      description: Joins a team using its invitation credentials
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Joined successfully
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Join Team via Name and Password
+      tags:
+      - teams
+  /teams/my:
+    get:
+      description: Retrieves team roster and metadata for the current user
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Team details
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get Current User's Team
+      tags:
+      - teams
+schemes:
+- http
+- https
+securityDefinitions:
+  BearerAuth:
+    description: Type "Bearer" followed by a space and your JWT token.
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"

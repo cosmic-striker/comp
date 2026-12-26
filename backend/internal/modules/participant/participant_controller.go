@@ -50,6 +50,11 @@ func setParticipantCookies(c *fiber.Ctx, token string) {
 }
 
 // Logout clears all competition product auth cookies.
+// @Summary      Participant Logout
+// @Tags         participant auth
+// @Produce      json
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /auth/logout [post]
 func Logout(c *fiber.Ctx) error {
 	for _, name := range []string{middleware.AccessCookieName, middleware.OrganizerCookieName} {
 		c.Cookie(&fiber.Cookie{
@@ -66,6 +71,12 @@ func Logout(c *fiber.Ctx) error {
 }
 
 // Me returns the current session identity decoded from the JWT claims.
+// @Summary      Get Current Participant
+// @Tags         participant auth
+// @Security     BearerAuth
+// @Produce      json
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /auth/me [get]
 func Me(c *fiber.Ctx) error {
 	claims, ok := c.Locals("user").(*middleware.JWTClaims)
 	if !ok || claims == nil {
@@ -93,6 +104,13 @@ func Me(c *fiber.Ctx) error {
 }
 
 // RegisterStandalone handles reusable standalone registration for competition participants
+// @Summary      Register Participant
+// @Tags         participant auth
+// @Accept       json
+// @Produce      json
+// @Param        request body map[string]interface{} true "Request payload"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /participant/register [post]
 func RegisterStandalone(c *fiber.Ctx) error {
 	var req RegisterRequest
 	if err := c.BodyParser(&req); err != nil {
@@ -161,6 +179,13 @@ func RegisterStandalone(c *fiber.Ctx) error {
 }
 
 // VerifyEmail marks a standalone identity as verified
+// @Summary      Verify Participant Email
+// @Tags         participant auth
+// @Accept       json
+// @Produce      json
+// @Param        request body map[string]interface{} true "Request payload"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /participant/verify-email [post]
 func VerifyEmail(c *fiber.Ctx) error {
 	var req VerifyEmailRequest
 	if err := c.BodyParser(&req); err != nil || strings.TrimSpace(req.Token) == "" {
@@ -182,6 +207,13 @@ func VerifyEmail(c *fiber.Ctx) error {
 }
 
 // LoginStandalone authenticates a participant and issues an interoperable JWT
+// @Summary      Participant Login
+// @Tags         participant auth
+// @Accept       json
+// @Produce      json
+// @Param        request body map[string]interface{} true "Request payload"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /participant/login [post]
 func LoginStandalone(c *fiber.Ctx) error {
 	var req LoginRequest
 	if err := c.BodyParser(&req); err != nil || strings.TrimSpace(req.Login) == "" || req.Password == "" {

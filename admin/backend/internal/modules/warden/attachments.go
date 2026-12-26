@@ -224,6 +224,14 @@ func ValidateFaviconSecurity(filename string, data []byte, maxSizeBytes int64) (
 }
 
 // UploadChallengeAttachment handles attachment uploads for downloadable files
+// @Summary      Upload Challenge Attachment
+// @Tags         warden uploads
+// @Security     BearerAuth
+// @Accept       multipart/form-data
+// @Produce      json
+// @Param        file formData file true "Uploaded file"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /warden/upload-attachment [post]
 func UploadChallengeAttachment(c *fiber.Ctx) error {
 	userID, _ := c.Locals("userId").(string)
 	if userID == "" {

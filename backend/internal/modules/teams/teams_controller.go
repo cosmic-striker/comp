@@ -135,6 +135,15 @@ func CreateTeam(c *fiber.Ctx) error {
 }
 
 // CreateCompetitionTeam creates a team scoped to the competition in the URL.
+// @Summary      Create Team in Competition
+// @Tags         teams
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        id path string true "Competition ID"
+// @Param        request body map[string]interface{} true "Request payload"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /competitions/{id}/teams [post]
 func CreateCompetitionTeam(c *fiber.Ctx) error {
 	var req CreateTeamRequest
 	if err := c.BodyParser(&req); err != nil {
@@ -203,6 +212,15 @@ func JoinByCredentials(c *fiber.Ctx) error {
 }
 
 // JoinCompetitionTeam joins a team scoped to the competition in the URL.
+// @Summary      Join Team in Competition
+// @Tags         teams
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        id path string true "Competition ID"
+// @Param        request body map[string]interface{} true "Request payload"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /competitions/{id}/teams/join [post]
 func JoinCompetitionTeam(c *fiber.Ctx) error {
 	var req JoinCredentialsRequest
 	if err := c.BodyParser(&req); err != nil {
@@ -291,6 +309,14 @@ func LeaveTeam(c *fiber.Ctx) error {
 }
 
 // LeaveCompetitionTeam leaves a team, verifying it belongs to the competition in the URL.
+// @Summary      Leave Competition Team
+// @Tags         teams
+// @Security     BearerAuth
+// @Produce      json
+// @Param        id path string true "Competition ID"
+// @Param        teamId path string true "Team ID"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /competitions/{id}/teams/{teamId}/leave [post]
 func LeaveCompetitionTeam(c *fiber.Ctx) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -312,6 +338,13 @@ func LeaveCompetitionTeam(c *fiber.Ctx) error {
 }
 
 // LeaveMyCompetitionTeam leaves the current user's team for the competition in the URL.
+// @Summary      Leave My Team in Competition
+// @Tags         teams
+// @Security     BearerAuth
+// @Produce      json
+// @Param        id path string true "Competition ID"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /competitions/{id}/teams/my/leave [post]
 func LeaveMyCompetitionTeam(c *fiber.Ctx) error {
 	userID, ok := c.Locals("userId").(string)
 	if !ok || userID == "" {

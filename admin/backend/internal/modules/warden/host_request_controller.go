@@ -46,6 +46,13 @@ type CreateHostRequestPayload struct {
 }
 
 // SubmitHostRequest handles initial competition creation from localhost:3002/host
+// @Summary      Submit Competition Host Request
+// @Tags         competitions
+// @Accept       json
+// @Produce      json
+// @Param        request body map[string]interface{} true "Request payload"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /competitions/request [post]
 func SubmitHostRequest(c *fiber.Ctx) error {
 	var payload CreateHostRequestPayload
 	if err := c.BodyParser(&payload); err != nil {
@@ -290,6 +297,13 @@ func SubmitHostRequest(c *fiber.Ctx) error {
 }
 
 // VerifyCompetitionEmailToken verifies the token from the user's email link
+// @Summary      Verify Competition Email Token
+// @Tags         competitions
+// @Accept       json
+// @Produce      json
+// @Param        request body map[string]interface{} true "Request payload"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /competitions/verify-email-token [post]
 func VerifyCompetitionEmailToken(c *fiber.Ctx) error {
 	var body struct {
 		Token string `json:"token"`
@@ -395,6 +409,13 @@ func VerifyCompetitionEmailToken(c *fiber.Ctx) error {
 }
 
 // ResendCompetitionVerification resends the verification email
+// @Summary      Resend Competition Verification Email
+// @Tags         competitions
+// @Accept       json
+// @Produce      json
+// @Param        request body map[string]interface{} true "Request payload"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /competitions/resend-verification [post]
 func ResendCompetitionVerification(c *fiber.Ctx) error {
 	var body struct {
 		CompetitionID string `json:"competitionId"`

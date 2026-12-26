@@ -83,6 +83,13 @@ type adminProfile struct {
 // AdminLogin authenticates a platform administrator against
 // competition.platform_admins and issues a non-competition-scoped session token.
 // POST /api/admin/login
+// @Summary      Admin Login
+// @Tags         admin auth
+// @Accept       json
+// @Produce      json
+// @Param        request body map[string]interface{} true "Request payload"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /admin/login [post]
 func AdminLogin(c *fiber.Ctx) error {
 	var body struct {
 		Username string `json:"username"`
@@ -151,6 +158,12 @@ func AdminLogin(c *fiber.Ctx) error {
 
 // AdminMe returns the currently authenticated platform administrator.
 // GET /api/admin/me (behind middleware.AdminRequired)
+// @Summary      Get Current Admin
+// @Tags         admin auth
+// @Security     BearerAuth
+// @Produce      json
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /admin/me [get]
 func AdminMe(c *fiber.Ctx) error {
 	userID, _ := c.Locals("userId").(string)
 	if userID == "" {
@@ -179,6 +192,11 @@ func AdminMe(c *fiber.Ctx) error {
 
 // AdminLogout clears the competition admin-console auth cookies.
 // POST /api/admin/logout
+// @Summary      Admin Logout
+// @Tags         admin auth
+// @Produce      json
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /admin/logout [post]
 func AdminLogout(c *fiber.Ctx) error {
 	middleware.ClearAuthCookies(c)
 	return c.JSON(fiber.Map{"success": true, "message": "Logged out"})

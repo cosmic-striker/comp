@@ -1,30 +1,49 @@
 import axios from 'axios';
 import { useAuthStore, getStoredToken } from "@/shared/modules/auth/authStore";
 
-// Build-time guard: fail loud in production if the public API URL is
-// missing or is not HTTPS. Loopback URLs (localhost / 127.0.0.1) are
-// permitted in any environment because local dev / preview deploys
-// legitimately need plain HTTP. To opt out of the HTTPS requirement
-// for an internal hostname, set NEXT_PUBLIC_ALLOW_INSECURE_API=true.
-function resolveApiBaseUrl(): string {
-  let envUrl = process.env.NEXT_PUBLIC_COMPETITION_API_URL || process.env.NEXT_PUBLIC_API_URL;
-  if (envUrl) {
-    if (envUrl.endsWith('/api')) {
-      envUrl = envUrl.slice(0, -4);
-    }
-    return envUrl;
+function isLoopbackHostname(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return host === "localhost" || host === "127.0.0.1" || host.endsWith(".localhost");
+}
+
+// Browser requests go through the same-origin nginx gateway so every
+// frontend host (localhost, 127.0.0.1, event subdomains, LAN hosts) avoids
+// cross-origin failures. Server-side rendering keeps using the build-time URL.
+function resolveServiceUrl(rawEnvUrl: string | undefined, stripApiSuffix: boolean, serverFallback: string): string {
+  let envUrl = rawEnvUrl || "";
+  if (stripApiSuffix && envUrl.endsWith('/api')) {
+    envUrl = envUrl.slice(0, -4);
   }
-  if (typeof window !== "undefined") {
-    if (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1" || window.location.hostname.endsWith(".localhost") || window.location.hostname.includes("nip.io")) {
-      return "http://localhost:5002";
-    }
+  if (typeof window === "undefined") {
+    return envUrl || serverFallback;
+  }
+  if (!envUrl || isLoopbackHostname(window.location.hostname)) {
     return window.location.origin;
   }
-  return "http://localhost:5002";
+  try {
+    if (isLoopbackHostname(new URL(envUrl).hostname)) {
+      return window.location.origin;
+    }
+  } catch {
+    return window.location.origin;
+  }
+  return envUrl;
+}
+
+function resolveApiBaseUrl(): string {
+  return resolveServiceUrl(
+    process.env.NEXT_PUBLIC_COMPETITION_API_URL || process.env.NEXT_PUBLIC_API_URL,
+    true,
+    "http://localhost:5002",
+  );
 }
 
 export const API_BASE_URL = resolveApiBaseUrl();
-export const SOCKET_URL = process.env.NEXT_PUBLIC_COMPETITION_SOCKET_URL || process.env.NEXT_PUBLIC_SOCKET_URL || (typeof window !== "undefined" && window.location.hostname !== "localhost" && window.location.hostname !== "127.0.0.1" && !window.location.hostname.endsWith(".localhost") && !window.location.hostname.includes("nip.io") ? window.location.origin : "http://localhost:5002");
+export const SOCKET_URL = resolveServiceUrl(
+  process.env.NEXT_PUBLIC_COMPETITION_SOCKET_URL || process.env.NEXT_PUBLIC_SOCKET_URL,
+  false,
+  "http://localhost:5002",
+);
 
 export function getApiUrl(path: string) {
   let cleanPath = path;
@@ -204,7 +223,8 @@ apiClient.interceptors.response.use(
       if (!message) {
         message = error.response.data?.error || 'An unexpected error occurred (' + error.response.status + ')';
       }
-      return Promise.reject(new Error(message));
+      error.message = message;
+      return Promise.reject(error);
     }
 
     return Promise.reject(new Error('Network error — please check your connection'));

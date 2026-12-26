@@ -14,6 +14,12 @@ func authenticatedUserID(c *fiber.Ctx) (string, bool) {
 	return userID, ok && userID != ""
 }
 
+// @Summary      List Notifications
+// @Tags         notifications
+// @Security     BearerAuth
+// @Produce      json
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /notifications [get]
 func ListNotifications(c *fiber.Ctx) error {
 	userID, ok := authenticatedUserID(c)
 	if !ok {
@@ -42,6 +48,12 @@ func ListNotifications(c *fiber.Ctx) error {
 	return c.JSON(result)
 }
 
+// @Summary      Get Unread Notification Count
+// @Tags         notifications
+// @Security     BearerAuth
+// @Produce      json
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /notifications/unread-count [get]
 func GetUnreadCount(c *fiber.Ctx) error {
 	userID, ok := authenticatedUserID(c)
 	if !ok {
@@ -57,6 +69,13 @@ func GetUnreadCount(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{"count": count})
 }
 
+// @Summary      Mark Notification Read
+// @Tags         notifications
+// @Security     BearerAuth
+// @Produce      json
+// @Param        id path string true "Notification ID"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /notifications/{id}/read [patch]
 func MarkNotificationRead(c *fiber.Ctx) error {
 	userID, ok := authenticatedUserID(c)
 	if !ok {
@@ -78,6 +97,12 @@ func MarkNotificationRead(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{"message": "Notification marked as read"})
 }
 
+// @Summary      Mark All Notifications Read
+// @Tags         notifications
+// @Security     BearerAuth
+// @Produce      json
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /notifications/read-all [patch]
 func MarkAllNotificationsRead(c *fiber.Ctx) error {
 	userID, ok := authenticatedUserID(c)
 	if !ok {

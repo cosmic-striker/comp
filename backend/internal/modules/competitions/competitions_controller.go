@@ -6,11 +6,11 @@ import (
 	"strings"
 	"time"
 
+	"encoding/json"
 	"github.com/ExoQuest/exoquest-competition-backend-go/internal/database"
 	"github.com/ExoQuest/exoquest-competition-backend-go/internal/models"
 	"github.com/ExoQuest/exoquest-competition-backend-go/internal/repository/postgres"
 	"github.com/gofiber/fiber/v2"
-	"encoding/json"
 )
 
 type SubmitCompetitionFlagRequest struct {
@@ -406,4 +406,3 @@ func GetMyCompetitionTeam(c *fiber.Ctx) error {
 
 	return c.JSON(team)
 }
-

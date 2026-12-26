@@ -62,6 +62,14 @@ func ProcessDueWaves() {
 }
 
 // ReleaseWaveNow allows an organizer or warden to immediately unlock a wave ahead of schedule
+// @Summary      Release Competition Wave Now
+// @Tags         warden waves
+// @Security     BearerAuth
+// @Produce      json
+// @Param        id path string true "Competition ID"
+// @Param        waveId path string true "Wave ID"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /warden/competitions/{id}/waves/{waveId}/release [post]
 func ReleaseWaveNow(c *fiber.Ctx) error {
 	compID := c.Params("id")
 	waveID := c.Params("waveId")

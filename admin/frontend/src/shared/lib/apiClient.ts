@@ -1,15 +1,33 @@
 import axios from "axios";
 import { useAuthStore, getStoredAdminToken } from "@/shared/modules/auth/authStore";
 
+function isLoopbackHostname(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return host === "localhost" || host === "127.0.0.1" || host.endsWith(".localhost");
+}
+
+// Browser requests go through the same-origin nginx gateway so every
+// admin-console host (localhost, 127.0.0.1, LAN hosts) avoids cross-origin
+// failures. Server-side rendering keeps using the build-time URL.
 function resolveApiBaseUrl(): string {
-  let envUrl = process.env.NEXT_PUBLIC_COMPETITION_CONFIG_API_URL || process.env.NEXT_PUBLIC_API_URL;
-  if (envUrl) {
-    if (envUrl.endsWith("/api")) {
-      envUrl = envUrl.slice(0, -4);
-    }
-    return envUrl;
+  let envUrl = process.env.NEXT_PUBLIC_COMPETITION_CONFIG_API_URL || process.env.NEXT_PUBLIC_API_URL || "";
+  if (envUrl.endsWith("/api")) {
+    envUrl = envUrl.slice(0, -4);
   }
-  return "http://localhost:5006";
+  if (typeof window === "undefined") {
+    return envUrl || "http://localhost:5006";
+  }
+  if (!envUrl || isLoopbackHostname(window.location.hostname)) {
+    return window.location.origin;
+  }
+  try {
+    if (isLoopbackHostname(new URL(envUrl).hostname)) {
+      return window.location.origin;
+    }
+  } catch {
+    return window.location.origin;
+  }
+  return envUrl;
 }
 
 export const API_BASE_URL = resolveApiBaseUrl();

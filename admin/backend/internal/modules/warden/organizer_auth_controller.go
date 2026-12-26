@@ -28,6 +28,13 @@ func passwordMatchesHash(hash, password string) bool {
 // provisioned on approval) or a warden/moderator (competition.competition_staff)
 // using username/email & password against PostgreSQL.
 // POST /api/competitions/organizer/login
+// @Summary      Organizer Login
+// @Tags         competitions auth
+// @Accept       json
+// @Produce      json
+// @Param        request body map[string]interface{} true "Request payload"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /competitions/organizer/login [post]
 func OrganizerLogin(c *fiber.Ctx) error {
 	var body struct {
 		Username      string `json:"username"`
@@ -176,6 +183,13 @@ func validOneTimeTokenExpiry(expiresAt *time.Time, now time.Time) bool {
 // VerifyOrganizerToken authenticates an organizer or staff member via the
 // one-time token sent in their approval / invitation email.
 // POST /api/competitions/organizer/verify-token
+// @Summary      Verify Organizer Token
+// @Tags         competitions auth
+// @Accept       json
+// @Produce      json
+// @Param        request body map[string]interface{} true "Request payload"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /competitions/organizer/verify-token [post]
 func VerifyOrganizerToken(c *fiber.Ctx) error {
 	var body struct {
 		Token string `json:"token"`
@@ -285,6 +299,12 @@ func VerifyOrganizerToken(c *fiber.Ctx) error {
 // GetOrganizerMe returns current session details for the authenticated organizer
 // or staff member.
 // GET /api/competitions/organizer/me
+// @Summary      Get Current Organizer
+// @Tags         competitions auth
+// @Security     BearerAuth
+// @Produce      json
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /competitions/organizer/me [get]
 func GetOrganizerMe(c *fiber.Ctx) error {
 	claimUserID, _ := c.Locals("userId").(string)
 	claimUsername, _ := c.Locals("username").(string)
@@ -356,6 +376,14 @@ func GetOrganizerMe(c *fiber.Ctx) error {
 
 // ChangeOrganizerCredentials allows an organizer to update their auto-generated username & password.
 // POST /api/competitions/organizer/change-credentials
+// @Summary      Change Organizer Credentials
+// @Tags         competitions auth
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        request body map[string]interface{} true "Request payload"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /competitions/organizer/change-credentials [post]
 func ChangeOrganizerCredentials(c *fiber.Ctx) error {
 	userID, _ := c.Locals("userId").(string)
 	if userID == "" {
@@ -449,16 +477,40 @@ func ChangeOrganizerCredentials(c *fiber.Ctx) error {
 }
 
 // ListCompetitionWardens returns all staff (organizers & wardens) for a tournament
+// @Summary      List Competition Wardens
+// @Tags         competitions staff
+// @Security     BearerAuth
+// @Produce      json
+// @Param        id path string true "Competition ID"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /competitions/{id}/wardens [get]
 func ListCompetitionWardens(c *fiber.Ctx) error {
 	return GetCompetitionStaff(c)
 }
 
 // CreateCompetitionWarden allows the organizer to provision co-wardens for their tournament
+// @Summary      Create Competition Warden
+// @Tags         competitions staff
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        id path string true "Competition ID"
+// @Param        request body map[string]interface{} true "Request payload"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /competitions/{id}/wardens [post]
 func CreateCompetitionWarden(c *fiber.Ctx) error {
 	return AddCompetitionStaff(c)
 }
 
 // DeleteCompetitionWarden revokes a warden/moderator account
+// @Summary      Delete Competition Warden
+// @Tags         competitions staff
+// @Security     BearerAuth
+// @Produce      json
+// @Param        id path string true "Competition ID"
+// @Param        wardenId path string true "Warden ID"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /competitions/{id}/wardens/{wardenId} [delete]
 func DeleteCompetitionWarden(c *fiber.Ctx) error {
 	compId := c.Params("id")
 	wardenId := c.Params("wardenId")
@@ -494,6 +546,11 @@ func DeleteCompetitionWarden(c *fiber.Ctx) error {
 }
 
 // OrganizerLogout invalidates all competition admin-console auth cookies.
+// @Summary      Organizer Logout
+// @Tags         competitions auth
+// @Produce      json
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /competitions/organizer/logout [post]
 func OrganizerLogout(c *fiber.Ctx) error {
 	middleware.ClearAuthCookies(c)
 

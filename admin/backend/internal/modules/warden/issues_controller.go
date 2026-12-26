@@ -76,6 +76,15 @@ func issueReporterFromContext(c *fiber.Ctx) (userID, username, role, email strin
 }
 
 // ReportIssue creates a new issue ticket (submitted by moderator, warden, or organizer)
+// @Summary      Report Competition Issue
+// @Tags         competitions issues
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        id path string true "Competition ID"
+// @Param        request body map[string]interface{} true "Request payload"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /competitions/{id}/issues [post]
 func ReportIssue(c *fiber.Ctx) error {
 	compId := c.Params("id")
 	if compId == "" {
@@ -166,6 +175,13 @@ func ReportIssue(c *fiber.Ctx) error {
 }
 
 // GetCompetitionIssues returns all issues for a competition, with optional status and category filters
+// @Summary      List Competition Issues
+// @Tags         competitions issues
+// @Security     BearerAuth
+// @Produce      json
+// @Param        id path string true "Competition ID"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /competitions/{id}/issues [get]
 func GetCompetitionIssues(c *fiber.Ctx) error {
 	compId := c.Params("id")
 	if compId == "" {
@@ -256,6 +272,16 @@ func GetCompetitionIssues(c *fiber.Ctx) error {
 }
 
 // UpdateCompetitionIssue updates an issue status and resolution (warden or organizer)
+// @Summary      Update Competition Issue
+// @Tags         competitions issues
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        id path string true "Competition ID"
+// @Param        issueId path string true "Issue ID"
+// @Param        request body map[string]interface{} true "Request payload"
+// @Success      200 {object} map[string]interface{} "Success response"
+// @Router       /competitions/{id}/issues/{issueId} [patch]
 func UpdateCompetitionIssue(c *fiber.Ctx) error {
 	compId := c.Params("id")
 	issueId := c.Params("issueId")
