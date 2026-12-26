@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"context"
 	"strings"
 	"time"
 
@@ -15,6 +16,9 @@ import (
 const (
 	AccessCookieName    = "exq_comp_access_token"
 	OrganizerCookieName = "exq_comp_organizer_token"
+	RefreshCookieName   = "exq_comp_refresh_token"
+	DeviceCookieName    = "exq_comp_device_id"
+	CSRFCookieName      = "XSRF-TOKEN"
 )
 
 type JWTClaims struct {
@@ -24,8 +28,30 @@ type JWTClaims struct {
 	Role           string `json:"role"`
 	Email          string `json:"email"`
 	CompetitionID  string `json:"competitionId,omitempty"`
+	SessionID      string `json:"sid,omitempty"`
 	SessionVersion int    `json:"sessionVersion,omitempty"`
 	jwt.RegisteredClaims
+}
+
+// SessionValidator is installed by the participant auth module so middleware can
+// reject access tokens whose server-side session has been revoked or expired.
+var SessionValidator func(ctx context.Context, sessionID string) (bool, error)
+
+func SetSessionValidator(validator func(ctx context.Context, sessionID string) (bool, error)) {
+	SessionValidator = validator
+}
+
+func validateParticipantSession(ctx context.Context, claims *JWTClaims) bool {
+	if claims == nil || claims.SessionID == "" || SessionValidator == nil {
+		return true
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	checkCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	active, err := SessionValidator(checkCtx, claims.SessionID)
+	return err == nil && active
 }
 
 func GenerateAccessToken(userID, username, role, email string) (string, error) {
@@ -37,6 +63,23 @@ func GenerateAccessToken(userID, username, role, email string) (string, error) {
 		Email:    email,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(24 * time.Hour)),
+			IssuedAt:  jwt.NewNumericDate(time.Now()),
+		},
+	}
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+	return token.SignedString([]byte(config.AppConfig.JWTSecret))
+}
+
+func GenerateParticipantAccessToken(userID, username, email, sessionID string) (string, error) {
+	claims := JWTClaims{
+		UserID:    userID,
+		LegacyID:  userID,
+		Username:  username,
+		Role:      "user",
+		Email:     email,
+		SessionID: sessionID,
+		RegisteredClaims: jwt.RegisteredClaims{
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(15 * time.Minute)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
 		},
 	}
@@ -78,9 +121,14 @@ func GenerateRefreshToken(userID, username, role string, sessionVersion int) (st
 }
 
 func ParseToken(tokenStr, secret string) (*JWTClaims, error) {
-	token, err := jwt.ParseWithClaims(tokenStr, &JWTClaims{}, func(t *jwt.Token) (interface{}, error) {
-		return []byte(secret), nil
-	})
+	token, err := jwt.ParseWithClaims(
+		tokenStr,
+		&JWTClaims{},
+		func(t *jwt.Token) (interface{}, error) {
+			return []byte(secret), nil
+		},
+		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -114,7 +162,7 @@ func AuthRequired(c *fiber.Ctx) error {
 	}
 
 	claims, err := ParseToken(token, config.AppConfig.JWTSecret)
-	if err != nil {
+	if err != nil || !validateParticipantSession(c.UserContext(), claims) {
 		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
 			"message": "Invalid or expired token",
 		})
@@ -138,7 +186,7 @@ func OptionalAuth(c *fiber.Ctx) error {
 	token := extractToken(c)
 
 	if token != "" {
-		if claims, err := ParseToken(token, config.AppConfig.JWTSecret); err == nil {
+		if claims, err := ParseToken(token, config.AppConfig.JWTSecret); err == nil && validateParticipantSession(c.UserContext(), claims) {
 			userID := claims.UserID
 			if userID == "" {
 				userID = claims.LegacyID
@@ -170,4 +218,3 @@ func RequireRole(roles ...string) fiber.Handler {
 		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"message": "Insufficient permissions"})
 	}
 }
-

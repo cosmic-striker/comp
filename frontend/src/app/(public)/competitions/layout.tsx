@@ -14,6 +14,7 @@ import { useHydrated } from "@/shared/hooks/useHydrated";
 export default function CompetitionsLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const isAuthInitialized = useAuthStore((s) => s.isAuthInitialized);
   const hydrated = useHydrated();
 
   // Public routes: listing, competition details overview, rules, and scoreboard
@@ -25,19 +26,16 @@ export default function CompetitionsLayout({ children }: { children: ReactNode }
     (/^\/competitions\/[^/]+(?:\/(?:rules|scoreboard))?$/.test(pathname));
 
   useEffect(() => {
-    if (hydrated && !isAuthenticated && !isPublicRoute) {
-      const isProd = process.env.NODE_ENV === "production";
-      const practicesUrl = (
-        process.env.NEXT_PUBLIC_PRACTICES_URL ||
-        process.env.NEXT_PUBLIC_MAIN_URL ||
-        (isProd ? "https://practices.exoquest.dev" : "http://localhost:3001")
-      ).replace(/\/$/, "");
-      const returnTo = typeof window !== "undefined" ? window.location.href : (pathname || "/competitions");
-      window.location.href = `${practicesUrl}/login?returnTo=${encodeURIComponent(returnTo)}`;
+    if (hydrated && isAuthInitialized && !isAuthenticated && !isPublicRoute) {
+      const returnTo =
+        typeof window !== "undefined"
+          ? window.location.pathname + window.location.search
+          : pathname || "/competitions";
+      window.location.href = `/login?returnTo=${encodeURIComponent(returnTo)}`;
     }
-  }, [hydrated, isAuthenticated, pathname, isPublicRoute]);
+  }, [hydrated, isAuthInitialized, isAuthenticated, pathname, isPublicRoute]);
 
-  if (!isPublicRoute && (!hydrated || !isAuthenticated)) {
+  if (!isPublicRoute && (!hydrated || !isAuthInitialized || !isAuthenticated)) {
     return (
       <div className="flex h-screen items-center justify-center bg-[#08090d]">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-purple-500 border-t-transparent" />

@@ -13,9 +13,9 @@ import Link from "next/link";
 export default function ArenaEntryPage() {
   const { id } = useParams() as { id: string };
   const router = useRouter();
-  const { user } = useAuthStore();
+  const { user, isAuthInitialized } = useAuthStore();
   const hydrated = useHydrated();
-  const authLoading = !hydrated;
+  const authLoading = !hydrated || !isAuthInitialized;
 
   const [loading, setLoading] = useState(true);
   const [comp, setComp] = useState<any>(null);
@@ -34,14 +34,11 @@ export default function ArenaEntryPage() {
 
   useEffect(() => {
     if (!authLoading && !user) {
-      const isProd = process.env.NODE_ENV === "production";
-      const practicesUrl = (
-        process.env.NEXT_PUBLIC_PRACTICES_URL ||
-        process.env.NEXT_PUBLIC_MAIN_URL ||
-        (isProd ? "https://practices.exoquest.dev" : "http://localhost:3001")
-      ).replace(/\/$/, "");
-      const returnTo = typeof window !== "undefined" ? window.location.href : `/competitions/${id}/arena/entry`;
-      window.location.href = `${practicesUrl}/login?returnTo=${encodeURIComponent(returnTo)}`;
+      const returnTo =
+        typeof window !== "undefined"
+          ? window.location.pathname + window.location.search
+          : `/competitions/${id}/arena/entry`;
+      window.location.href = `/login?returnTo=${encodeURIComponent(returnTo)}`;
       return;
     }
 

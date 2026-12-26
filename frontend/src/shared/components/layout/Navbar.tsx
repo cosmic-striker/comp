@@ -14,6 +14,7 @@ import {
   HelpCircle,
   BookOpen,
   Flag,
+  Settings,
 } from "lucide-react";
 import { Button } from "../ui/Button";
 
@@ -152,6 +153,18 @@ export function Navbar() {
                     <p className="text-[10px] text-cyan-400 font-mono mt-0.5">
                       Level {user?.level || 1}
                     </p>
+                  </div>
+
+                  {/* Settings */}
+                  <div className="py-1">
+                    <Link
+                      href="/settings"
+                      onClick={() => setProfileMenuOpen(false)}
+                      className="flex items-center gap-2.5 px-4 py-2 text-gray-300 hover:bg-cyan-500/10 hover:text-white transition-colors"
+                    >
+                      <Settings size={15} className="text-cyan-400 shrink-0" />
+                      <span>Account Settings</span>
+                    </Link>
                   </div>
 
                   {/* Support */}

@@ -13,10 +13,10 @@ import (
 	"github.com/ExoQuest/exoquest-competition-backend-go/internal/config"
 	"github.com/ExoQuest/exoquest-competition-backend-go/internal/database"
 	"github.com/ExoQuest/exoquest-competition-backend-go/internal/middleware"
+	"github.com/ExoQuest/exoquest-competition-backend-go/internal/modules/auth"
 	"github.com/ExoQuest/exoquest-competition-backend-go/internal/modules/competitions"
 	"github.com/ExoQuest/exoquest-competition-backend-go/internal/modules/features"
 	"github.com/ExoQuest/exoquest-competition-backend-go/internal/modules/notifications"
-	"github.com/ExoQuest/exoquest-competition-backend-go/internal/modules/participant"
 	"github.com/ExoQuest/exoquest-competition-backend-go/internal/modules/teams"
 	ws "github.com/ExoQuest/exoquest-competition-backend-go/internal/websocket"
 	"github.com/gofiber/fiber/v2"
@@ -123,16 +123,14 @@ func main() {
 	notificationRoutes.Patch("/read-all", notifications.MarkAllNotificationsRead)
 	notificationRoutes.Patch("/:id/read", notifications.MarkNotificationRead)
 
-	// Competition-scoped session endpoints
-	authRoutes := api.Group("/auth")
-	authRoutes.Get("/me", middleware.AuthRequired, participant.Me)
-	authRoutes.Post("/logout", participant.Logout)
-
-	// Reusable Participant Identity & Standalone Endpoints
-	participantRoutes := api.Group("/participant")
-	participantRoutes.Post("/register", participant.RegisterStandalone)
-	participantRoutes.Post("/verify-email", participant.VerifyEmail)
-	participantRoutes.Post("/login", participant.LoginStandalone)
+	// Participant authentication, sessions, OAuth and legacy aliases
+	authRepo := auth.NewRepository()
+	authHandler := auth.NewHandler(authRepo)
+	authHandler.RegisterRoutes(app)
+	middleware.SetSessionValidator(auth.NewSessionValidator(authRepo))
+	janitorCtx, cancelJanitor := context.WithCancel(context.Background())
+	defer cancelJanitor()
+	go auth.NewJanitor(authRepo, time.Hour)(janitorCtx)
 
 	// â”€â”€â”€ Competitions Public & Player Endpoints â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 	compRoutes := api.Group("/competitions")

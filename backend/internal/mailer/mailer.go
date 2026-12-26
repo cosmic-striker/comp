@@ -332,6 +332,59 @@ const approvedEmailTemplate = `
 <p style="margin: 20px 0 0 0; color: #64748b; font-size: 12px;">Regards,<br><strong>ExoQuest Engineering Team</strong></p>
 `
 
+const participantOTPEmailTemplate = `
+<h2 style="font-size: 18px; font-weight: 700; color: #0f172a; margin: 0 0 16px 0;">Your ExoQuest verification code</h2>
+
+<p style="margin: 0 0 14px 0; color: #334155; font-size: 14px;">Hello <strong>{{.Username}}</strong>,</p>
+
+<p style="margin: 0 0 20px 0; color: #334155; font-size: 14px;">
+	Use the code below to verify your email address and finish creating your Competition account:
+</p>
+
+<div style="margin: 24px 0; padding: 18px 20px; border-radius: 10px; background-color: #f0f9ff; border: 1px solid #bae6fd; text-align: center;">
+	<span style="font-family: monospace; font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #0369a1;">{{.Code}}</span>
+</div>
+
+<p style="margin: 0 0 14px 0; color: #334155; font-size: 14px;">
+	This code is valid for 5 minutes. If you need another copy, use the resend option and the same code will be sent again.
+</p>
+
+<p style="margin: 0; color: #64748b; font-size: 12px;">
+	If you did not create an ExoQuest Competition account, you can safely ignore this email.
+</p>
+`
+
+type participantOTPEmailData struct {
+	Username string
+	Code     string
+}
+
+// SendParticipantOTPEmail delivers a participant registration OTP. In local
+// development without SMTP credentials the code is logged so it can be tested.
+func SendParticipantOTPEmail(to, username, code string) error {
+	body, err := executeTemplate(participantOTPEmailTemplate, participantOTPEmailData{
+		Username: username,
+		Code:     code,
+	})
+	if err != nil {
+		return err
+	}
+
+	cfg := config.AppConfig
+	nodeEnv, smtpConfigured := "development", false
+	if cfg != nil {
+		if strings.TrimSpace(cfg.NodeEnv) != "" {
+			nodeEnv = cfg.NodeEnv
+		}
+		smtpConfigured = cfg.SMTPUser != "" && cfg.SMTPPass != "" && cfg.EmailFrom != ""
+	}
+	if !smtpConfigured && !strings.EqualFold(strings.TrimSpace(nodeEnv), "production") {
+		log.Printf("[MAILER NOTICE] Participant OTP for %s (%s): %s", to, username, code)
+	}
+
+	return SendEmail(to, "Your ExoQuest Competition verification code", body)
+}
+
 // SendCompetitionVerificationEmail sends the verification email to the organizer.
 func SendCompetitionVerificationEmail(comp *models.Competition, token string) {
 	if comp == nil || comp.OrganizerEmail == "" {

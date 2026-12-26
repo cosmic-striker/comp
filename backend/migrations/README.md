@@ -16,6 +16,8 @@ This directory contains the production-grade PostgreSQL migrations and seed scri
 | `000003` | `000003_add_competition_verification_tokens.up.sql` | `000003_add_competition_verification_tokens.down.sql` | Competition email verification token columns |
 | `000004` | `000004_add_missing_competition_tables.up.sql` | `000004_add_missing_competition_tables.down.sql` | Tables previously used by code but never migrated: `organizer_credentials`, `issues`, `cheat_logs` |
 | `000005` | `000005_reconcile_live_competition_schema.up.sql` | `000005_reconcile_live_competition_schema.down.sql` | Reconciles `competitions` with the hand-modified live schema, adds the organizer-credentials UNIQUE + indexes, and `site_content` (CMS) |
+| `000006` | `000006_platform_admins.up.sql` | `000006_platform_admins.down.sql` | Platform administrator accounts for the admin console |
+| `000007` | `000007_participant_auth_sessions.up.sql` | `000007_participant_auth_sessions.down.sql` | Participant email OTPs, sliding refresh-token sessions, and linked Google/GitHub OAuth identities |
 
 > Migrations are applied manually with `psql` (no migration runner, no `schema_migrations` tracking). Apply in order. `IF NOT EXISTS` makes re-runs a no-op for existing objects but does **not** reconcile columns on tables that were created by hand.
 

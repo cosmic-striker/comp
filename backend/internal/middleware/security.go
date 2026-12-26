@@ -13,7 +13,7 @@ func CorsMiddleware(cfg *config.Config) fiber.Handler {
 		},
 		AllowCredentials: true,
 		AllowMethods:     "GET, POST, HEAD, PUT, DELETE, PATCH, OPTIONS",
-		AllowHeaders:     "Origin, Content-Type, Accept, Authorization, X-XSRF-TOKEN, X-CSRF-TOKEN, x-auth-namespace, X-Requested-With",
+		AllowHeaders:     "Origin, Content-Type, Accept, Authorization, X-XSRF-TOKEN, X-CSRF-TOKEN, X-Device-Name, x-auth-namespace, X-Requested-With",
 		ExposeHeaders:    "X-CSRF-Token-Value",
 	})
 }

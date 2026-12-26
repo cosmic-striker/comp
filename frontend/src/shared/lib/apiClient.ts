@@ -87,12 +87,12 @@ export function setCsrfToken(token: string) {
 }
 
 export function getCsrfToken(): string | null {
-  if (activeCsrfToken) return activeCsrfToken;
   const fromCookie = readCookie('XSRF-TOKEN');
   if (fromCookie) {
     activeCsrfToken = fromCookie;
     return fromCookie;
   }
+  if (activeCsrfToken) return activeCsrfToken;
   if (typeof window !== 'undefined') {
     try {
       const stored = sessionStorage.getItem('XSRF-TOKEN');
@@ -106,6 +106,41 @@ export function getCsrfToken(): string | null {
 }
 
 const SAFE_METHODS = new Set(['get', 'head', 'options']);
+
+const NO_REFRESH_PATHS = [
+  '/auth/me',
+  '/auth/refresh',
+  '/auth/logout',
+  '/auth/login',
+  '/auth/register',
+  '/auth/verify-otp',
+  '/auth/otp/resend',
+  '/auth/oauth/complete',
+  '/participant/login',
+  '/participant/register',
+  '/competitions/organizer/login',
+];
+
+const LOGIN_RESPONSE_PATHS = [
+  '/auth/login',
+  '/auth/verify-otp',
+  '/auth/oauth/complete',
+  '/participant/login',
+];
+
+function shouldAttemptRefresh(url?: string): boolean {
+  if (!url) return true;
+  return !NO_REFRESH_PATHS.some((path) => url.includes(path));
+}
+
+function clearCachedCsrfToken() {
+  activeCsrfToken = null;
+  if (typeof window !== 'undefined') {
+    try {
+      sessionStorage.removeItem('XSRF-TOKEN');
+    } catch {}
+  }
+}
 
 // Request interceptor: attach CSRF header
 // Request interceptor: attach CSRF header & normalize duplicate /api/api
@@ -156,7 +191,26 @@ function processQueue(error: unknown, token: string | null = null) {
 }
 
 apiClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const url = response.config?.url || '';
+    if (LOGIN_RESPONSE_PATHS.some((path) => url.includes(path))) {
+      resetRefreshCircuitBreaker();
+      clearCachedCsrfToken();
+    } else if (url.includes('/auth/refresh')) {
+      resetRefreshCircuitBreaker();
+    }
+    if (url.includes('/auth/logout') || url.includes('/competitions/organizer/logout')) {
+      clearCachedCsrfToken();
+    }
+    const csrfHeader =
+      typeof response.headers?.get === 'function'
+        ? response.headers.get('x-csrf-token-value')
+        : response.headers?.['x-csrf-token-value'];
+    if (csrfHeader) {
+      setCsrfToken(String(csrfHeader));
+    }
+    return response;
+  },
   async (error) => {
     const originalRequest = error.config;
 
@@ -164,17 +218,15 @@ apiClient.interceptors.response.use(
 
     // If we get a 401 and haven't already retried, attempt token refresh
     if (error.response?.status === 401) {
-      if (refreshFailed) {
+      if (refreshFailed && shouldAttemptRefresh(originalRequest?.url)) {
         return Promise.reject(new Error("Session expired. Please log in again."));
       }
 
       if (
         isAuthenticated &&
+        originalRequest &&
         !originalRequest._retry &&
-        !originalRequest.url?.includes('/auth/refresh-token') &&
-        !originalRequest.url?.includes('/auth/login') &&
-        !originalRequest.url?.includes('/auth/logout') &&
-        !originalRequest.url?.includes('/auth/me')
+        shouldAttemptRefresh(originalRequest.url)
       ) {
         if (isRefreshing) {
           // Queue this request until refresh completes

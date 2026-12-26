@@ -42,6 +42,7 @@ export function AuthGuard({ children, publicRoutes, authRoutes }: AuthGuardProps
   useAuthSync();
 
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const isAuthInitialized = useAuthStore((s) => s.isAuthInitialized);
   const user = useAuthStore((s) => s.user);
   const isLogoutConfirmOpen = useAuthStore((s) => s.isLogoutConfirmOpen);
   const logoutConfirmTitle = useAuthStore((s) => s.logoutConfirmTitle);
@@ -56,7 +57,7 @@ export function AuthGuard({ children, publicRoutes, authRoutes }: AuthGuardProps
 
   // ── Route guard ───────────────────────────────────────────────────────────
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || !isAuthInitialized) return;
 
     const checkMatch = (routes: string[]) =>
       routes.some((route) =>
@@ -85,6 +86,7 @@ export function AuthGuard({ children, publicRoutes, authRoutes }: AuthGuardProps
 
     const isProtectedPage =
       pathname.startsWith("/competitions/host") ||
+      pathname.startsWith("/settings") ||
       pathname.includes("/warden") ||
       pathname.includes("/arena");
 
@@ -104,7 +106,7 @@ export function AuthGuard({ children, publicRoutes, authRoutes }: AuthGuardProps
         router.push(target);
       }
     }
-  }, [hydrated, isAuthenticated, pathname, router, user, publicRoutes, authRoutes]);
+  }, [hydrated, isAuthInitialized, isAuthenticated, pathname, router, user, publicRoutes, authRoutes]);
 
   const isAuthPage = authRoutes
     ? authRoutes.some((route) => route === "/" ? pathname === "/" : pathname === route || pathname.startsWith(`${route}/`))
@@ -122,10 +124,11 @@ export function AuthGuard({ children, publicRoutes, authRoutes }: AuthGuardProps
 
   const isProtectedPage =
     pathname.startsWith("/competitions/host") ||
+    pathname.startsWith("/settings") ||
     pathname.includes("/warden") ||
     pathname.includes("/arena");
 
-  if (isProtectedPage && !isAuthPage && (!hydrated || !isAuthenticated)) {
+  if (isProtectedPage && !isAuthPage && (!hydrated || !isAuthInitialized || !isAuthenticated)) {
     return (
       <div className="flex min-h-screen w-full items-center justify-center bg-[#08090d]">
         <div className="flex flex-col items-center gap-3">

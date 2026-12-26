@@ -10,19 +10,25 @@ import (
 )
 
 type Config struct {
-	Port             string
-	NodeEnv          string
-	RedisURL         string
-	JWTSecret        string
-	JWTRefreshSecret string
-	CorsOrigin       string
-	ApiPublicURL     string
-	FrontendURL      string
-	SMTPHost         string
-	SMTPPort         string
-	SMTPUser         string
-	SMTPPass         string
-	EmailFrom        string
+	Port                 string
+	NodeEnv              string
+	RedisURL             string
+	JWTSecret            string
+	JWTRefreshSecret     string
+	OTPSecret            string
+	CorsOrigin           string
+	ApiPublicURL         string
+	FrontendURL          string
+	OAuthRedirectBaseURL string
+	GoogleClientID       string
+	GoogleClientSecret   string
+	GitHubClientID       string
+	GitHubClientSecret   string
+	SMTPHost             string
+	SMTPPort             string
+	SMTPUser             string
+	SMTPPass             string
+	EmailFrom            string
 }
 
 var AppConfig *Config
@@ -39,6 +45,12 @@ func LoadConfig() *Config {
 	corsOrigin := getEnv("ALLOWED_ORIGINS", getEnv("CORS_ORIGIN", "http://localhost:3002,http://localhost:3006"))
 	apiPublicURL := getEnv("API_PUBLIC_URL", fmt.Sprintf("http://localhost:%s", port))
 	frontendURL := getEnv("FRONTEND_URL", "http://localhost:3002")
+	oauthRedirectBaseURL := getEnv("OAUTH_REDIRECT_BASE_URL", frontendURL)
+	otpSecret := getEnv("OTP_SECRET", "")
+	googleClientID := getEnv("GOOGLE_CLIENT_ID", "")
+	googleClientSecret := getEnv("GOOGLE_CLIENT_SECRET", "")
+	githubClientID := getEnv("GITHUB_CLIENT_ID", "")
+	githubClientSecret := getEnv("GITHUB_CLIENT_SECRET", "")
 	smtpHost := getEnv("SMTP_HOST", "smtp.gmail.com")
 	smtpPort := getEnv("SMTP_PORT", "587")
 	smtpUser := getEnv("SMTP_USER", "")
@@ -51,21 +63,30 @@ func LoadConfig() *Config {
 	if len(jwtRefreshSecret) < 32 {
 		panic("JWT_REFRESH_SECRET is not set or too short (must be >= 32 chars). Set it in .env.local (local) or .env.prod (production).")
 	}
+	if len(otpSecret) < 32 {
+		otpSecret = jwtSecret
+	}
 
 	AppConfig = &Config{
-		Port:             port,
-		NodeEnv:          nodeEnv,
-		RedisURL:         redisURL,
-		JWTSecret:        jwtSecret,
-		JWTRefreshSecret: jwtRefreshSecret,
-		CorsOrigin:       corsOrigin,
-		ApiPublicURL:     apiPublicURL,
-		FrontendURL:      frontendURL,
-		SMTPHost:         smtpHost,
-		SMTPPort:         smtpPort,
-		SMTPUser:         smtpUser,
-		SMTPPass:         smtpPass,
-		EmailFrom:        emailFrom,
+		Port:                 port,
+		NodeEnv:              nodeEnv,
+		RedisURL:             redisURL,
+		JWTSecret:            jwtSecret,
+		JWTRefreshSecret:     jwtRefreshSecret,
+		OTPSecret:            otpSecret,
+		CorsOrigin:           corsOrigin,
+		ApiPublicURL:         apiPublicURL,
+		FrontendURL:          frontendURL,
+		OAuthRedirectBaseURL: oauthRedirectBaseURL,
+		GoogleClientID:       googleClientID,
+		GoogleClientSecret:   googleClientSecret,
+		GitHubClientID:       githubClientID,
+		GitHubClientSecret:   githubClientSecret,
+		SMTPHost:             smtpHost,
+		SMTPPort:             smtpPort,
+		SMTPUser:             smtpUser,
+		SMTPPass:             smtpPass,
+		EmailFrom:            emailFrom,
 	}
 
 	return AppConfig

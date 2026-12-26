@@ -14,24 +14,21 @@ import Link from "next/link";
 export default function InviteJoinPage() {
   const { id, token } = useParams() as { id: string; token: string };
   const router = useRouter();
-  const { user } = useAuthStore();
+  const { user, isAuthInitialized } = useAuthStore();
   const features = useFeatures();
   const invitesEnabled = features.team_invites === true;
   const hydrated = useHydrated();
-  const authLoading = !hydrated;
+  const authLoading = !hydrated || !isAuthInitialized;
   const [submitting, setSubmitting] = useState(false);
   
   useEffect(() => {
     if (!invitesEnabled) return;
     if (!authLoading && !user) {
-      const isProd = process.env.NODE_ENV === "production";
-      const practicesUrl = (
-        process.env.NEXT_PUBLIC_PRACTICES_URL ||
-        process.env.NEXT_PUBLIC_MAIN_URL ||
-        (isProd ? "https://practices.exoquest.dev" : "http://localhost:3001")
-      ).replace(/\/$/, "");
-      const returnTo = typeof window !== "undefined" ? window.location.href : `/competitions/${id}/arena/invite/${token}`;
-      window.location.href = `${practicesUrl}/login?returnTo=${encodeURIComponent(returnTo)}`;
+      const returnTo =
+        typeof window !== "undefined"
+          ? window.location.pathname + window.location.search
+          : `/competitions/${id}/arena/invite/${token}`;
+      window.location.href = `/login?returnTo=${encodeURIComponent(returnTo)}`;
     }
   }, [user, authLoading, id, token, router, invitesEnabled]);
 

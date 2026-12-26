@@ -27,12 +27,6 @@ export function useAuthSync() {
     if (hasRefreshed.current) return;
     hasRefreshed.current = true;
 
-    const { isAuthenticated } = useAuthStore.getState();
-    if (isAuthenticated) {
-      useAuthStore.setState({ isAuthInitialized: true });
-      return;
-    }
-
     void refreshAccessToken().finally(() => {
       useAuthStore.setState({ isAuthInitialized: true });
     });

@@ -16,12 +16,12 @@ import { PremiumCard } from "@/shared/components/ui/PremiumCard";
 export default function ArenaDashboardPage() {
   const { id } = useParams() as { id: string };
   const router = useRouter();
-  const { user } = useAuthStore();
+  const { user, isAuthInitialized } = useAuthStore();
   const features = useFeatures();
   const teamInvitesEnabled = features.team_invites === true;
   const teamManagementEnabled = features.team_management === true;
   const hydrated = useHydrated();
-  const authLoading = !hydrated;
+  const authLoading = !hydrated || !isAuthInitialized;
 
   const [loading, setLoading] = useState(true);
   const [comp, setComp] = useState<any>(null);
@@ -42,14 +42,11 @@ export default function ArenaDashboardPage() {
 
   useEffect(() => {
     if (!authLoading && !user) {
-      const isProd = process.env.NODE_ENV === "production";
-      const practicesUrl = (
-        process.env.NEXT_PUBLIC_PRACTICES_URL ||
-        process.env.NEXT_PUBLIC_MAIN_URL ||
-        (isProd ? "https://practices.exoquest.dev" : "http://localhost:3001")
-      ).replace(/\/$/, "");
-      const returnTo = typeof window !== "undefined" ? window.location.href : `/competitions/${id}/arena/dashboard`;
-      window.location.href = `${practicesUrl}/login?returnTo=${encodeURIComponent(returnTo)}`;
+      const returnTo =
+        typeof window !== "undefined"
+          ? window.location.pathname + window.location.search
+          : `/competitions/${id}/arena/dashboard`;
+      window.location.href = `/login?returnTo=${encodeURIComponent(returnTo)}`;
       return;
     }
     if (user) {

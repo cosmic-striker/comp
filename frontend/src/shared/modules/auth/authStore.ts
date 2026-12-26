@@ -20,6 +20,7 @@ interface AuthState {
   isAuthInitialized: boolean;
 
   setAuth: (user: AuthUser) => void;
+  clearAuth: () => void;
   logout: () => Promise<void>;
   refreshAccessToken: () => Promise<boolean>;
 
@@ -46,6 +47,20 @@ export type AuthChannelEvent =
   | { type: "AUTH_LOGOUT" }
   | { type: "AUTH_REFRESH" };
 
+function isOrganizerRole(role?: string): boolean {
+  return ["organizer", "warden", "moderator", "staff", "admin", "superadmin"].includes(
+    (role || "").toLowerCase()
+  );
+}
+
+function clearLegacyAuthTokenStorage() {
+  if (typeof window === "undefined") return;
+  localStorage.removeItem(COMP_ACCESS_STORAGE);
+  localStorage.removeItem(COMP_ORGANIZER_STORAGE);
+}
+
+let authEpoch = 0;
+
 function broadcastAuthEvent(event: AuthChannelEvent) {
   if (typeof BroadcastChannel === "undefined") return;
   try {
@@ -66,10 +81,10 @@ function readCookie(name: string): string | null {
 export function getStoredToken(): string {
   if (typeof window === "undefined") return "";
   const token =
-    readCookie(COMP_ACCESS_COOKIE) ||
     readCookie(COMP_ORGANIZER_COOKIE) ||
-    localStorage.getItem(COMP_ACCESS_STORAGE) ||
-    localStorage.getItem(COMP_ORGANIZER_STORAGE);
+    readCookie(COMP_ACCESS_COOKIE) ||
+    localStorage.getItem(COMP_ORGANIZER_STORAGE) ||
+    localStorage.getItem(COMP_ACCESS_STORAGE);
   return token || "";
 }
 
@@ -139,49 +154,102 @@ export const useAuthStore = create<AuthState>()(
         }),
 
       setAuth: (user) => {
+        authEpoch += 1;
+        if (!isOrganizerRole(user.role)) {
+          clearLegacyAuthTokenStorage();
+        }
         set({ user, isAuthenticated: true, isAuthInitialized: true });
         broadcastAuthEvent({ type: "AUTH_LOGIN", user });
       },
 
-      logout: async () => {
-        try {
-          await apiClient.post("/api/auth/logout");
-        } catch {
-          // Server unreachable - clear local state anyway.
-        }
-
+      clearAuth: () => {
+        authEpoch += 1;
         clearStoredAuth();
-
         set({ user: null, isAuthenticated: false, isAuthInitialized: true });
         broadcastAuthEvent({ type: "AUTH_LOGOUT" });
       },
 
-      refreshAccessToken: async () => {
-        if (typeof window !== "undefined" && !getStoredToken()) {
-          set({ user: null, isAuthenticated: false, isAuthInitialized: true });
-          return false;
+      logout: async () => {
+        const role = get().user?.role;
+        try {
+          if (isOrganizerRole(role)) {
+            await apiClient.post("/api/competitions/organizer/logout");
+          } else {
+            await apiClient.post("/api/auth/logout");
+          }
+        } catch {
+          // Server unreachable - clear local state anyway.
         }
 
+        get().clearAuth();
+      },
+
+      refreshAccessToken: async () => {
+        const epoch = authEpoch;
         try {
           const res = await apiClient.get("/api/auth/me");
+          if (authEpoch !== epoch) {
+            set({ isAuthInitialized: true });
+            return get().isAuthenticated;
+          }
           const user = mapSessionUser(res.data?.user);
           if (!user) {
-            set({ user: null, isAuthenticated: false, isAuthInitialized: true });
+            get().clearAuth();
             return false;
           }
+          if (!isOrganizerRole(user.role)) {
+            clearLegacyAuthTokenStorage();
+          }
+          const previous = get().user;
+          authEpoch += 1;
           set({ user, isAuthenticated: true, isAuthInitialized: true });
-          if (!get().user || get().user?.id !== user.id) {
+          if (!previous || previous.id !== user.id) {
             broadcastAuthEvent({ type: "AUTH_LOGIN", user });
           }
           return true;
         } catch (err: any) {
-          if (err?.message === "Session expired. Please log in again." || err?.message === "Invalid credentials") {
-            clearStoredAuth();
-            set({ user: null, isAuthenticated: false, isAuthInitialized: true });
-            broadcastAuthEvent({ type: "AUTH_LOGOUT" });
-          } else {
+          if (authEpoch !== epoch) {
             set({ isAuthInitialized: true });
+            return get().isAuthenticated;
           }
+          const status = err?.response?.status;
+          if (status === 401 || status === 403 || err?.message === "Session expired. Please log in again.") {
+            try {
+              const refreshRes = await apiClient.post("/api/auth/refresh");
+              if (authEpoch !== epoch) {
+                set({ isAuthInitialized: true });
+                return get().isAuthenticated;
+              }
+              const user = mapSessionUser(refreshRes.data?.user);
+              if (!user) {
+                get().clearAuth();
+                return false;
+              }
+              if (!isOrganizerRole(user.role)) {
+                clearLegacyAuthTokenStorage();
+              }
+              const previous = get().user;
+              authEpoch += 1;
+              set({ user, isAuthenticated: true, isAuthInitialized: true });
+              if (!previous || previous.id !== user.id) {
+                broadcastAuthEvent({ type: "AUTH_LOGIN", user });
+              }
+              return true;
+            } catch (refreshErr: any) {
+              if (authEpoch !== epoch) {
+                set({ isAuthInitialized: true });
+                return get().isAuthenticated;
+              }
+              const refreshStatus = refreshErr?.response?.status;
+              if (!refreshStatus) {
+                set({ isAuthInitialized: true });
+                return false;
+              }
+              get().clearAuth();
+              return false;
+            }
+          }
+          set({ isAuthInitialized: true });
           return false;
         }
       },
