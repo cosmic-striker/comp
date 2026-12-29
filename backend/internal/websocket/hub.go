@@ -12,6 +12,7 @@ import (
 	"github.com/ExoQuest/exoquest-competition-backend-go/internal/database"
 	"github.com/ExoQuest/exoquest-competition-backend-go/internal/middleware"
 	"github.com/gofiber/websocket/v2"
+	"github.com/google/uuid"
 )
 
 type EventMessage struct {
@@ -67,6 +68,17 @@ type ClientIdentity struct {
 }
 
 type RoomAuthorizer func(ClientIdentity, string) bool
+
+const RoomEventChannel = "competition:room-events"
+
+var processOriginID = uuid.NewString()
+
+type roomEventMessage struct {
+	Origin  string          `json:"origin"`
+	Room    string          `json:"room"`
+	Event   string          `json:"event"`
+	Payload json.RawMessage `json:"payload"`
+}
 
 type Hub struct {
 	clients       map[*Client]bool
@@ -230,6 +242,11 @@ func (h *Hub) LeaveRoom(c *Client, room string) {
 }
 
 func (h *Hub) BroadcastToRoom(room, event string, data any) {
+	h.broadcastToLocalRoom(room, event, data)
+	h.publishRoomEvent(room, event, data)
+}
+
+func (h *Hub) broadcastToLocalRoom(room, event string, data any) {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 
@@ -246,6 +263,71 @@ func (h *Hub) BroadcastToRoom(room, event string, data any) {
 				log.Printf("[WebSocket] Broadcast error to room %s: %v", room, err)
 			}
 		}(c)
+	}
+}
+
+func (h *Hub) publishRoomEvent(room, event string, data any) {
+	if database.RedisClient == nil {
+		return
+	}
+	payload, err := json.Marshal(data)
+	if err != nil {
+		log.Printf("[WebSocket] Failed to encode room event for Redis (%s): %v", room, err)
+		return
+	}
+	message, err := json.Marshal(roomEventMessage{
+		Origin:  processOriginID,
+		Room:    room,
+		Event:   event,
+		Payload: payload,
+	})
+	if err != nil {
+		log.Printf("[WebSocket] Failed to encode Redis room event message (%s): %v", room, err)
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if err := database.RedisClient.Publish(ctx, RoomEventChannel, message).Err(); err != nil {
+		log.Printf("[WebSocket] Redis room event publish failed on %s; local delivery only: %v", RoomEventChannel, err)
+	}
+}
+
+func (h *Hub) handleRoomEventPayload(payload []byte) {
+	var message roomEventMessage
+	if err := json.Unmarshal(payload, &message); err != nil {
+		log.Printf("[WebSocket] Invalid Redis room event payload: %v", err)
+		return
+	}
+	if message.Origin == processOriginID || strings.TrimSpace(message.Room) == "" || strings.TrimSpace(message.Event) == "" {
+		return
+	}
+	h.broadcastToLocalRoom(message.Room, message.Event, message.Payload)
+}
+
+func (h *Hub) RunRoomEventSubscriber(ctx context.Context) {
+	if database.RedisClient == nil {
+		log.Printf("[WebSocket] Redis unavailable; room broadcasts are local-only")
+		return
+	}
+	pubsub := database.RedisClient.Subscribe(ctx, RoomEventChannel)
+	if _, err := pubsub.Receive(ctx); err != nil {
+		log.Printf("[WebSocket] Redis room event subscribe failed on %s; local delivery only: %v", RoomEventChannel, err)
+		_ = pubsub.Close()
+		return
+	}
+	log.Printf("[WebSocket] Subscribed to Redis room event channel %s", RoomEventChannel)
+	defer pubsub.Close()
+	messages := pubsub.Channel()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case message, ok := <-messages:
+			if !ok {
+				return
+			}
+			h.handleRoomEventPayload([]byte(message.Payload))
+		}
 	}
 }
 

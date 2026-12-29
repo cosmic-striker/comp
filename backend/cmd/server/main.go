@@ -52,6 +52,9 @@ func main() {
 
 	// 3. Initialize Real-time WebSocket Hub
 	wsHub := ws.GlobalHub
+	hubCtx, cancelHub := context.WithCancel(context.Background())
+	defer cancelHub()
+	go wsHub.RunRoomEventSubscriber(hubCtx)
 
 	// 4. Initialize Fiber App
 	app := fiber.New(fiber.Config{
