@@ -7,6 +7,7 @@ import (
 	"log"
 	"mime"
 	"net/smtp"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -385,13 +386,43 @@ func SendParticipantOTPEmail(to, username, code string) error {
 	return SendEmail(to, "Your ExoQuest Competition verification code", body)
 }
 
+func competitionPublicURLs(slug string) (subdomainHost, subdomainURL, standardURL string) {
+	mainURL := strings.TrimRight(os.Getenv("MAIN_SITE_URL"), "/")
+	if mainURL == "" {
+		mainURL = "http://localhost:3002"
+	}
+	standardURL = fmt.Sprintf("%s/competitions/%s", mainURL, slug)
+	parsed, err := url.Parse(mainURL)
+	if err != nil || parsed.Host == "" {
+		subdomainHost = fmt.Sprintf("%s.localhost:3002", slug)
+		subdomainURL = "http://" + subdomainHost
+		return
+	}
+	hostname := parsed.Hostname()
+	if hostname == "localhost" || hostname == "127.0.0.1" {
+		hostname = "localhost"
+	} else if strings.HasPrefix(hostname, "competitions.") {
+		hostname = strings.TrimPrefix(hostname, "competitions.")
+	}
+	subdomainHost = fmt.Sprintf("%s.%s", slug, hostname)
+	if port := parsed.Port(); port != "" {
+		subdomainHost += ":" + port
+	}
+	subdomainURL = fmt.Sprintf("%s://%s", parsed.Scheme, subdomainHost)
+	return
+}
+
 // SendCompetitionVerificationEmail sends the verification email to the organizer.
 func SendCompetitionVerificationEmail(comp *models.Competition, token string) {
 	if comp == nil || comp.OrganizerEmail == "" {
 		return
 	}
 
-	verifyURL := fmt.Sprintf("http://localhost:3002/verify-competition-request?token=%s", token)
+	mainURL := strings.TrimRight(os.Getenv("MAIN_SITE_URL"), "/")
+	if mainURL == "" {
+		mainURL = "http://localhost:3002"
+	}
+	verifyURL := fmt.Sprintf("%s/verify-competition-request?token=%s", mainURL, token)
 	body, err := executeTemplate(verificationEmailTemplate, verificationEmailData{
 		OrganizerName: comp.OrganizerName,
 		Title:         comp.Title,
@@ -418,7 +449,11 @@ func SendCompetitionVerifiedAdminAlert(comp *models.Competition) {
 	}
 
 	const adminEmail = "exploitx@citchennai.net"
-	const reviewURL = "http://localhost:3001/admin/competitions"
+	adminURL := strings.TrimRight(os.Getenv("ADMIN_URL"), "/")
+	if adminURL == "" {
+		adminURL = "http://localhost:3008"
+	}
+	reviewURL := adminURL + "/"
 
 	body, err := executeTemplate(adminAlertTemplate, adminAlertData{
 		Title:          comp.Title,
@@ -454,13 +489,16 @@ func SendCompetitionApprovedWardenNotification(comp *models.Competition, organiz
 	}
 
 	isSubdomainPlan := strings.ToLower(comp.Plan) == "pro" || strings.ToLower(comp.Plan) == "enterprise"
-	var publicURL string
+	_, subdomainURL, standardURL := competitionPublicURLs(comp.Slug)
+	publicURL := standardURL
 	if isSubdomainPlan {
-		publicURL = fmt.Sprintf("http://%s.localhost:3002", comp.Slug)
-	} else {
-		publicURL = fmt.Sprintf("http://localhost:3002/competitions/%s", comp.Slug)
+		publicURL = subdomainURL
 	}
-	wardenURL := fmt.Sprintf("http://localhost:3006/organizer/%s", comp.Slug)
+	organizerURL := strings.TrimRight(os.Getenv("ORGANIZER_PANEL_URL"), "/")
+	if organizerURL == "" {
+		organizerURL = "http://localhost:3006"
+	}
+	wardenURL := fmt.Sprintf("%s/organizer/%s", organizerURL, comp.Slug)
 
 	body, err := executeTemplate(approvedEmailTemplate, approvedEmailData{
 		Title:     comp.Title,

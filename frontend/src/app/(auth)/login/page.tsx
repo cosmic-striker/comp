@@ -751,16 +751,6 @@ function LoginForm() {
             </>
           )}
 
-          <p className="mt-6 text-center text-xs text-gray-500">
-            Competition staff and organizers sign in through the{" "}
-            <a
-              href={`${(process.env.NEXT_PUBLIC_COMPETITIONS_CONFIG_URL || "http://localhost:3006").replace(/\/$/, "")}/auth/organizer-login`}
-              className="text-cyan-400 hover:text-cyan-300 transition-colors"
-            >
-              organizer console
-            </a>
-            .
-          </p>
         </div>
       </div>
     </main>

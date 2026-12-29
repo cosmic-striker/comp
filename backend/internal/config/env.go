@@ -42,7 +42,7 @@ func LoadConfig() *Config {
 	redisURL := getEnv("REDIS_URL", "redis://localhost:6379")
 	jwtSecret := getEnv("JWT_SECRET", "")
 	jwtRefreshSecret := getEnv("JWT_REFRESH_SECRET", "")
-	corsOrigin := getEnv("ALLOWED_ORIGINS", getEnv("CORS_ORIGIN", "http://localhost:3002,http://localhost:3006"))
+	corsOrigin := getEnv("ALLOWED_ORIGINS", getEnv("CORS_ORIGIN", "http://localhost:3002,http://localhost:3006,http://localhost:3008"))
 	apiPublicURL := getEnv("API_PUBLIC_URL", fmt.Sprintf("http://localhost:%s", port))
 	frontendURL := getEnv("FRONTEND_URL", "http://localhost:3002")
 	oauthRedirectBaseURL := getEnv("OAUTH_REDIRECT_BASE_URL", frontendURL)

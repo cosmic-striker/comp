@@ -20,7 +20,8 @@ func setupTestDB(t *testing.T) {
 
 func TestGetCompetitionByIDOrSlug(t *testing.T) {
 	setupTestDB(t)
-	defer database.ClosePostgres()
+	t.Cleanup(database.ClosePostgres)
+	seedWardenTestFixture(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -42,7 +43,8 @@ func TestGetCompetitionByIDOrSlug(t *testing.T) {
 
 func TestCheckWardenOrStaffAccess(t *testing.T) {
 	setupTestDB(t)
-	defer database.ClosePostgres()
+	t.Cleanup(database.ClosePostgres)
+	seedWardenTestFixture(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

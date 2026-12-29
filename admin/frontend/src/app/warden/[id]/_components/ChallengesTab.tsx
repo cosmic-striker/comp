@@ -12,6 +12,7 @@ interface ChallengesTabProps {
   onAdd: () => void;
   onEdit: (challenge: any) => void;
   onDelete: (challengeId: string) => void;
+  canManage?: boolean;
 }
 
 const difficultyTone = (d?: string) => {
@@ -22,7 +23,7 @@ const difficultyTone = (d?: string) => {
   return "neutral" as const;
 };
 
-export function ChallengesTab({ challenges, onAdd, onEdit, onDelete }: ChallengesTabProps) {
+export function ChallengesTab({ challenges, onAdd, onEdit, onDelete, canManage = true }: ChallengesTabProps) {
   // Display-only: flags are masked until a staff member chooses to reveal them.
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
   const toggle = (id: string) => setRevealed((r) => ({ ...r, [id]: !r[id] }));
@@ -33,9 +34,11 @@ export function ChallengesTab({ challenges, onAdd, onEdit, onDelete }: Challenge
         title="Challenges"
         description="Create, edit and remove the challenges in this competition."
         actions={
-          <Button onClick={onAdd} leftIcon={<Plus size={16} aria-hidden="true" />}>
-            Add challenge
-          </Button>
+          canManage ? (
+            <Button onClick={onAdd} leftIcon={<Plus size={16} aria-hidden="true" />}>
+              Add challenge
+            </Button>
+          ) : undefined
         }
       />
 
@@ -56,9 +59,11 @@ export function ChallengesTab({ challenges, onAdd, onEdit, onDelete }: Challenge
               <Th align="right">Points</Th>
               <Th align="right">Solves</Th>
               <Th>Flag</Th>
-              <Th>
-                <span className="sr-only">Actions</span>
-              </Th>
+              {canManage && (
+                <Th>
+                  <span className="sr-only">Actions</span>
+                </Th>
+              )}
             </tr>
           </THead>
           <TBody>
@@ -101,28 +106,30 @@ export function ChallengesTab({ challenges, onAdd, onEdit, onDelete }: Challenge
                       </button>
                     </div>
                   </Td>
-                  <Td align="right" className="max-md:mt-1 max-md:justify-end">
-                    <div className="flex items-center justify-end gap-0.5">
-                      <button
-                        type="button"
-                        onClick={() => onEdit(c)}
-                        aria-label={`Edit ${c.title}`}
-                        title="Edit challenge"
-                        className="inline-flex h-10 w-10 md:h-8 md:w-8 items-center justify-center rounded-md text-fg-3 transition-colors hover:bg-highlight hover:text-fg"
-                      >
-                        <Edit3 size={14} aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onDelete(c.id)}
-                        aria-label={`Delete ${c.title}`}
-                        title="Delete challenge"
-                        className="inline-flex h-10 w-10 md:h-8 md:w-8 items-center justify-center rounded-md text-fg-3 transition-colors hover:bg-bad/10 hover:text-bad"
-                      >
-                        <Trash2 size={14} aria-hidden="true" />
-                      </button>
-                    </div>
-                  </Td>
+                  {canManage && (
+                    <Td align="right" className="max-md:mt-1 max-md:justify-end">
+                      <div className="flex items-center justify-end gap-0.5">
+                        <button
+                          type="button"
+                          onClick={() => onEdit(c)}
+                          aria-label={`Edit ${c.title}`}
+                          title="Edit challenge"
+                          className="inline-flex h-10 w-10 md:h-8 md:w-8 items-center justify-center rounded-md text-fg-3 transition-colors hover:bg-highlight hover:text-fg"
+                        >
+                          <Edit3 size={14} aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onDelete(c.id)}
+                          aria-label={`Delete ${c.title}`}
+                          title="Delete challenge"
+                          className="inline-flex h-10 w-10 md:h-8 md:w-8 items-center justify-center rounded-md text-fg-3 transition-colors hover:bg-bad/10 hover:text-bad"
+                        >
+                          <Trash2 size={14} aria-hidden="true" />
+                        </button>
+                      </div>
+                    </Td>
+                  )}
                 </Tr>
               );
             })}

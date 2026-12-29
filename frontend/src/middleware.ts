@@ -87,7 +87,7 @@ export function middleware(request: NextRequest) {
   }
 
   // Ignore standard system / root subdomains
-  const reserved = ['www', 'api', 'admin', 'writeup', 'practices', 'accounts', 'dev', 'static', 'cdn', 'competitions', 'localhost'];
+  const reserved = ['www', 'api', 'admin', 'writeup', 'practices', 'accounts', 'dev', 'static', 'cdn', 'competitions', 'host', 'localhost'];
   
   // ─── Case 1: Request is on a competition subdomain (e.g. trailctf.localhost:3002) ───────────
   if (slug && !reserved.includes(slug)) {

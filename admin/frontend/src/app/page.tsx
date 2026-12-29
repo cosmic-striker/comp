@@ -2,20 +2,28 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ExternalLink, Plus } from "lucide-react";
 import apiClient from "@/shared/lib/apiClient";
 import { Navbar } from "@/shared/components/layout/Navbar";
 import { Footer } from "@/shared/components/layout/Footer";
 import { PageFrame } from "@/shared/components/layout/PageFrame";
-import { useAuthStore } from "@/shared/modules/auth/authStore";
+import { getStoredAdminToken, useAuthStore } from "@/shared/modules/auth/authStore";
 import { Container } from "@/shared/components/layout/Container";
 import { buttonClasses } from "@/shared/components/ui/Button";
 import { Badge, humanize, toneFor } from "@/shared/components/ui/Badge";
 import { EmptyState, InlineAlert, PageHeader, Skeleton } from "@/shared/components/ui/States";
 import { Table, TBody, THead, Td, Th, Tr } from "@/shared/components/ui/Table";
+import { IS_PLATFORM_ADMIN_SURFACE } from "@/shared/lib/consoleSurface";
+import { PlatformAdminDashboard } from "@/app/platform-admin/PlatformAdminDashboard";
 
-export default function WardenDashboard() {
-  const { user } = useAuthStore();
+export default function ConsoleHomePage() {
+  return IS_PLATFORM_ADMIN_SURFACE ? <PlatformAdminDashboard /> : <WardenDashboard />;
+}
+
+function WardenDashboard() {
+  const router = useRouter();
+  const { isAuthenticated, isAuthInitialized } = useAuthStore();
   const [competitions, setCompetitions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -24,19 +32,40 @@ export default function WardenDashboard() {
     process.env.NEXT_PUBLIC_COMPETITION_ARENA_URL || "http://localhost:3002";
 
   useEffect(() => {
+    if (!isAuthInitialized) return;
+    if (!isAuthenticated) {
+      const hasToken =
+        typeof window !== "undefined" && Boolean(getStoredAdminToken());
+      if (!hasToken) {
+        router.push("/auth/organizer-login?returnTo=%2F");
+      }
+      return;
+    }
+
+    let cancelled = false;
     async function loadMyCompetitions() {
       try {
         setLoading(true);
+        setError(null);
         const res = await apiClient.get("/api/warden/my-competitions");
-        setCompetitions(res.data || []);
+        if (!cancelled) {
+          setCompetitions(res.data || []);
+        }
       } catch (err: any) {
-        setError(err.message || "Failed to load managed competitions");
+        if (!cancelled) {
+          setError(err.message || "Failed to load managed competitions");
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     }
     loadMyCompetitions();
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthInitialized, isAuthenticated, router]);
 
   const formatDate = (iso?: string) =>
     iso ? new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
@@ -51,10 +80,10 @@ export default function WardenDashboard() {
             title="Competitions"
             description="Competitions you organize or help run as staff. Open one to manage its challenges, waves, staff and settings."
             actions={
-              <Link href="/host" className={buttonClasses("primary")}>
+              <a href={`${arenaUrl}/host`} className={buttonClasses("primary")}>
                 <Plus size={16} aria-hidden="true" />
                 Host a competition
-              </Link>
+              </a>
             }
           />
 
@@ -90,9 +119,9 @@ export default function WardenDashboard() {
               title="No competitions yet"
               body="Request a competition to get started. Competitions where you’re assigned as staff also appear here."
               action={
-                <Link href="/host" className={buttonClasses("primary")}>
+                <a href={`${arenaUrl}/host`} className={buttonClasses("primary")}>
                   Host a competition
-                </Link>
+                </a>
               }
             />
           ) : (

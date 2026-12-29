@@ -85,7 +85,6 @@ export function AuthGuard({ children, publicRoutes, authRoutes }: AuthGuardProps
         pathname.startsWith("/writeups");
 
     const isProtectedPage =
-      pathname.startsWith("/competitions/host") ||
       pathname.startsWith("/settings") ||
       pathname.includes("/warden") ||
       pathname.includes("/arena");
@@ -123,7 +122,6 @@ export function AuthGuard({ children, publicRoutes, authRoutes }: AuthGuardProps
       pathname.startsWith("/writeups");
 
   const isProtectedPage =
-    pathname.startsWith("/competitions/host") ||
     pathname.startsWith("/settings") ||
     pathname.includes("/warden") ||
     pathname.includes("/arena");

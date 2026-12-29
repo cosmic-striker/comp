@@ -4,6 +4,7 @@ import { useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuthStore } from "@/shared/modules/auth/authStore";
 import { Loader2 } from "lucide-react";
+import { IS_PLATFORM_ADMIN_SURFACE } from "@/shared/lib/consoleSurface";
 
 function AuthCallbackInner() {
   const router = useRouter();
@@ -27,7 +28,7 @@ function AuthCallbackInner() {
       }
 
       const ok = await checkAuth();
-      router.replace(ok ? "/" : "/auth/organizer-login");
+      router.replace(ok ? "/" : IS_PLATFORM_ADMIN_SURFACE ? "/auth/admin-login" : "/auth/organizer-login");
     }
     handleAuth();
   }, [searchParams, router, setAuth, checkAuth]);

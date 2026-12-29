@@ -590,6 +590,85 @@ func TestParticipantLogoutRevokesSessionAndPreservesDevice(t *testing.T) {
 	}
 }
 
+func TestOAuthOnboardingRefreshPreservesCSRF(t *testing.T) {
+	env := setupAuthTest(t)
+	email := "oauth-csrf-" + uuid.NewString() + "@example.test"
+	cleanupAuthEmail(t, env.pool, email)
+	profile := &OAuthProfile{
+		Provider:       "google",
+		ProviderUserID: "google-" + uuid.NewString(),
+		Email:          email,
+		EmailVerified:  true,
+	}
+	env.handler.OAuthProviders = map[string]OAuthProvider{
+		"google": &fakeOAuthProvider{name: "google", profile: profile},
+	}
+	jar := cookieJar{}
+
+	status, body, _ := doAuthRequest(t, env.app, "GET", "/api/auth/oauth/google", "", jar, nil)
+	if status != http.StatusFound {
+		t.Fatalf("oauth start: status=%d body=%s", status, body)
+	}
+	state := jar[oauthStateCookieName]
+	status, body, _ = doAuthRequest(t, env.app, "GET", "/api/auth/oauth/google/callback?code=onboarding&state="+state, "", jar, nil)
+	if status != http.StatusFound {
+		t.Fatalf("oauth callback: status=%d body=%s", status, body)
+	}
+	csrf := jar[middleware.CSRFCookieName]
+	if csrf == "" {
+		t.Fatalf("oauth callback did not preserve CSRF cookie")
+	}
+	if _, ok := jar[middleware.AccessCookieName]; ok {
+		t.Fatalf("onboarding user should not have an access cookie")
+	}
+	if _, ok := jar[middleware.RefreshCookieName]; ok {
+		t.Fatalf("onboarding user should not have a refresh cookie")
+	}
+
+	status, body, _ = doAuthRequest(t, env.app, "POST", "/api/auth/refresh", "", jar, map[string]string{
+		"X-XSRF-TOKEN": csrf,
+	})
+	if status != http.StatusUnauthorized {
+		t.Fatalf("refresh without refresh cookie: status=%d body=%s", status, body)
+	}
+	if jar[middleware.CSRFCookieName] != csrf {
+		t.Fatalf("refresh without refresh cookie cleared CSRF cookie")
+	}
+
+	invalidJar := cookieJar{
+		middleware.AccessCookieName:  "stale-access-token",
+		middleware.RefreshCookieName: "invalid-refresh-token",
+		middleware.CSRFCookieName:    csrf,
+	}
+	status, body, _ = doAuthRequest(t, env.app, "POST", "/api/auth/refresh", "", invalidJar, map[string]string{
+		"X-XSRF-TOKEN": csrf,
+	})
+	if status != http.StatusUnauthorized {
+		t.Fatalf("refresh with invalid cookie: status=%d body=%s", status, body)
+	}
+	if invalidJar[middleware.CSRFCookieName] != csrf {
+		t.Fatalf("invalid refresh cleared CSRF cookie")
+	}
+	if _, ok := invalidJar[middleware.AccessCookieName]; ok {
+		t.Fatalf("invalid refresh did not clear access cookie")
+	}
+	if _, ok := invalidJar[middleware.RefreshCookieName]; ok {
+		t.Fatalf("invalid refresh did not clear refresh cookie")
+	}
+
+	username := "oauth_" + strings.ReplaceAll(uuid.NewString(), "-", "")[:10]
+	status, body, _ = doAuthRequest(t, env.app, "POST", "/api/auth/oauth/complete",
+		`{"username":"`+username+`"}`, jar, map[string]string{
+			"X-XSRF-TOKEN": csrf,
+		})
+	if status != http.StatusOK {
+		t.Fatalf("oauth complete after refresh: status=%d body=%s", status, body)
+	}
+	if jar[middleware.AccessCookieName] == "" || jar[middleware.RefreshCookieName] == "" {
+		t.Fatalf("oauth complete did not issue session cookies")
+	}
+}
+
 func TestParticipantOAuthOnboardingAndReturningLogin(t *testing.T) {
 	env := setupAuthTest(t)
 	email := "oauth-" + uuid.NewString() + "@example.test"

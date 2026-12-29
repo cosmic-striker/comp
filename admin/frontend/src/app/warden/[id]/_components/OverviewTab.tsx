@@ -19,11 +19,12 @@ interface OverviewTabProps {
   onScheduleWave: () => void;
   onOpenAnnouncements: () => void;
   onOpenSettings: () => void;
+  canManage?: boolean;
 }
 
 const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString() : "—");
 
-export function OverviewTab({ comp, stats, onCreateChallenge, onScheduleWave, onOpenAnnouncements, onOpenSettings }: OverviewTabProps) {
+export function OverviewTab({ comp, stats, onCreateChallenge, onScheduleWave, onOpenAnnouncements, onOpenSettings, canManage = true }: OverviewTabProps) {
   const actions = [
     { label: "Create a challenge", hint: "Flag, points, hints and files", icon: Flag, onClick: onCreateChallenge },
     { label: "Schedule a wave", hint: "Release challenges in timed batches", icon: Layers, onClick: onScheduleWave },
@@ -65,6 +66,7 @@ export function OverviewTab({ comp, stats, onCreateChallenge, onScheduleWave, on
           </PanelBody>
         </Panel>
 
+        {canManage && (
         <Panel>
           <PanelHeader title="Common tasks" />
           <ul className="divide-y divide-line">
@@ -89,6 +91,7 @@ export function OverviewTab({ comp, stats, onCreateChallenge, onScheduleWave, on
             })}
           </ul>
         </Panel>
+        )}
       </div>
     </div>
   );

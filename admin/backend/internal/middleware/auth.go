@@ -49,11 +49,28 @@ func GenerateOrganizerAccessToken(userID, username, role, email, competitionID s
 // whose role belongs to the competition staff hierarchy; arena participant tokens
 // (role "user") are signed with the same secret and must not reach these APIs.
 func AuthRequired(c *fiber.Ctx) error {
+	if !authenticateOrganizer(c) {
+		return nil
+	}
+	return c.Next()
+}
+
+// ApprovedAuthRequired verifies the organizer/staff token and, before calling
+// the route handler, requires an active account on an approved competition.
+func ApprovedAuthRequired(c *fiber.Ctx) error {
+	if !authenticateOrganizer(c) {
+		return nil
+	}
+	return RequireApprovedCompetition(c)
+}
+
+func authenticateOrganizer(c *fiber.Ctx) bool {
 	tokenStr := extractToken(c)
 	if tokenStr == "" {
-		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+		_ = c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
 			"message": "Authorization token required",
 		})
+		return false
 	}
 
 	cfg := config.AppConfig
@@ -62,24 +79,27 @@ func AuthRequired(c *fiber.Ctx) error {
 	})
 
 	if err != nil || !token.Valid {
-		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+		_ = c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
 			"message": "Invalid or expired authorization token",
 		})
+		return false
 	}
 
 	claims, ok := token.Claims.(*JWTClaims)
 	if !ok {
-		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+		_ = c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
 			"message": "Invalid token payload",
 		})
+		return false
 	}
 
 	switch claims.Role {
 	case "organizer", "warden", "moderator", "event_moderator", "admin", "superadmin":
 	default:
-		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+		_ = c.Status(fiber.StatusForbidden).JSON(fiber.Map{
 			"message": "Insufficient permissions",
 		})
+		return false
 	}
 
 	userID := claims.UserID
@@ -96,7 +116,7 @@ func AuthRequired(c *fiber.Ctx) error {
 	c.Locals("competitionId", claims.CompetitionID)
 	c.Locals("mustChangePassword", claims.MustChangePassword)
 
-	return c.Next()
+	return true
 }
 
 func OptionalAuth(c *fiber.Ctx) error {
@@ -143,4 +163,3 @@ func extractToken(c *fiber.Ctx) string {
 
 	return ""
 }
-

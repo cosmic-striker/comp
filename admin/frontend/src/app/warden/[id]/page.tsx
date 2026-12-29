@@ -182,6 +182,7 @@ export default function WardenConsolePage({ params }: { params: Promise<{ id: st
       (comp?.userId && user.id === comp.userId)
     ))
   );
+  const canManageCompetition = isOrganizer || activeRole === "warden";
   const [mustChangePassword, setMustChangePassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -565,7 +566,7 @@ export default function WardenConsolePage({ params }: { params: Promise<{ id: st
   const loadStaff = useCallback(async () => {
     try {
       const res = await apiClient.get(`/api/warden/competitions/${competitionId}/staff`);
-      setStaffList(res.data?.staff || []);
+      setStaffList(Array.isArray(res.data) ? res.data : res.data?.staff || []);
     } catch {}
   }, [competitionId]);
 
@@ -1010,6 +1011,7 @@ export default function WardenConsolePage({ params }: { params: Promise<{ id: st
 
   // Handle Export
   const handleExport = async () => {
+    if (!canManageCompetition) return;
     if (comp?.plan === "basic") {
       setUpgradeModal({
         open: true,
@@ -1109,7 +1111,7 @@ export default function WardenConsolePage({ params }: { params: Promise<{ id: st
     { id: "announcements", label: "Announcements", icon: <Radio size={15} aria-hidden="true" /> },
     { id: "anticheat", label: "Anti-cheat", count: stats.antiCheatAlerts, icon: <Shield size={15} aria-hidden="true" /> },
     { id: "issues", label: "Issues", count: issues.length, icon: <AlertTriangle size={15} aria-hidden="true" /> },
-    { id: "settings", label: "Settings", icon: <Settings size={15} aria-hidden="true" /> },
+    ...(canManageCompetition ? [{ id: "settings", label: "Settings", icon: <Settings size={15} aria-hidden="true" /> }] : []),
   ] as Array<{ id: typeof activeTab; label: string; count?: number; icon: React.ReactNode }>;
 
   return (
@@ -1167,14 +1169,16 @@ export default function WardenConsolePage({ params }: { params: Promise<{ id: st
                 Public arena
                 <span className="sr-only">(opens in a new tab)</span>
               </a>
-              <Button
-                variant="secondary"
-                onClick={handleExport }
-                leftIcon={comp.plan === "basic" ? <Lock size={14} aria-hidden="true" /> : <Download size={14} aria-hidden="true" />}
-                title={comp.plan === "basic" ? "Data export is not included in the Basic plan" : undefined}
-              >
-                Export data
-              </Button>
+              {canManageCompetition && (
+                <Button
+                  variant="secondary"
+                  onClick={handleExport}
+                  leftIcon={comp.plan === "basic" ? <Lock size={14} aria-hidden="true" /> : <Download size={14} aria-hidden="true" />}
+                  title={comp.plan === "basic" ? "Data export is not included in the Basic plan" : undefined}
+                >
+                  Export data
+                </Button>
+              )}
             </div>
           </div>
 
@@ -1193,6 +1197,7 @@ export default function WardenConsolePage({ params }: { params: Promise<{ id: st
             onScheduleWave={() => setShowWaveModal(true)}
             onOpenAnnouncements={() => setActiveTab("announcements")}
             onOpenSettings={() => setActiveTab("settings")}
+            canManage={canManageCompetition}
           />
         )}
 
@@ -1203,6 +1208,7 @@ export default function WardenConsolePage({ params }: { params: Promise<{ id: st
             onAdd={openCreateChallengeModal}
             onEdit={(c) => openEditChallengeModal(c)}
             onDelete={(id) => handleDeleteChallenge(id)}
+            canManage={canManageCompetition}
           />
         )}
 
@@ -1222,6 +1228,7 @@ export default function WardenConsolePage({ params }: { params: Promise<{ id: st
               onUpgrade={() => setUpgradeModal({ open: true, targetPlan: comp.plan === "basic" ? "pro" : "enterprise", featureName: "Extended Wave Releases" })}
               onRelease={(id, name) => handleReleaseWave(id, name)}
               onDelete={(id) => handleDeleteWave(id)}
+              canManage={canManageCompetition}
             />
           );
         })()}
@@ -1248,6 +1255,7 @@ export default function WardenConsolePage({ params }: { params: Promise<{ id: st
             setAnnType={setAnnType}
             onSubmit={handlePostAnnouncement}
             announcements={announcements}
+            canManage={canManageCompetition}
           />
         )}
 
@@ -1355,7 +1363,7 @@ export default function WardenConsolePage({ params }: { params: Promise<{ id: st
         )}
 
         {/* 7. SETTINGS */}
-        {activeTab === "settings" && (
+        {activeTab === "settings" && canManageCompetition && (
           <div className="space-y-4">
             <SectionHeader
               title="Settings"

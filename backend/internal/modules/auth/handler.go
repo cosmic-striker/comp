@@ -384,7 +384,6 @@ func (h *Handler) Login(c *fiber.Ctx) error {
 func (h *Handler) Refresh(c *fiber.Ctx) error {
 	rawRefresh := strings.TrimSpace(c.Cookies(middleware.RefreshCookieName))
 	if rawRefresh == "" {
-		h.clearSessionCookies(c)
 		return h.writeError(c, ErrSessionInvalid)
 	}
 	ctx, cancel := context.WithTimeout(c.UserContext(), 10*time.Second)
@@ -392,7 +391,8 @@ func (h *Handler) Refresh(c *fiber.Ctx) error {
 	now := h.now()
 	user, err := h.Repo.RefreshSession(ctx, HashRefreshToken(rawRefresh), now, now.Add(RefreshTokenTTL))
 	if err != nil {
-		h.clearSessionCookies(c)
+		h.clearCookie(c, middleware.AccessCookieName, "/", true)
+		h.clearCookie(c, middleware.RefreshCookieName, "/api/auth", true)
 		return h.writeError(c, err)
 	}
 	accessToken, err := middleware.GenerateParticipantAccessToken(user.ParticipantID, user.Username, user.Email, user.SessionID)

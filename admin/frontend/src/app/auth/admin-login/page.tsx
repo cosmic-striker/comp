@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Wordmark } from "@/shared/components/layout/Wordmark";
@@ -10,6 +10,7 @@ import { Field } from "@/shared/components/ui/Field";
 import { InlineAlert } from "@/shared/components/ui/States";
 import { useAuthStore, type User } from "@/shared/modules/auth/authStore";
 import apiClient from "@/shared/lib/apiClient";
+import { IS_PLATFORM_ADMIN_SURFACE } from "@/shared/lib/consoleSurface";
 
 function AdminLoginContent() {
   const searchParams = useSearchParams();
@@ -19,6 +20,12 @@ function AdminLoginContent() {
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!IS_PLATFORM_ADMIN_SURFACE) {
+      window.location.replace("/auth/organizer-login");
+    }
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -108,12 +115,6 @@ function AdminLoginContent() {
               </Button>
             </form>
 
-            <p className="border-t border-line px-6 py-4 text-sm text-fg-2">
-              Competition staff?{" "}
-              <Link href="/auth/organizer-login" className="text-signal underline-offset-4 hover:underline">
-                Staff sign in
-              </Link>
-            </p>
           </div>
         </div>
       </main>

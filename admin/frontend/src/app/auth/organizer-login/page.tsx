@@ -11,6 +11,7 @@ import { Field } from "@/shared/components/ui/Field";
 import { InlineAlert } from "@/shared/components/ui/States";
 import { useAuthStore, type User } from "@/shared/modules/auth/authStore";
 import apiClient from "@/shared/lib/apiClient";
+import { IS_PLATFORM_ADMIN_SURFACE } from "@/shared/lib/consoleSurface";
 
 function buildOrganizerUser(org: any): User {
   return {
@@ -37,6 +38,12 @@ function OrganizerLoginContent() {
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (IS_PLATFORM_ADMIN_SURFACE) {
+      window.location.replace("/auth/admin-login");
+    }
+  }, []);
 
   const persistSession = (authToken?: string, org?: any) => {
     if (org) {
@@ -188,12 +195,6 @@ function OrganizerLoginContent() {
                 </Button>
               </form>
 
-              <p className="border-t border-line px-6 py-4 text-sm text-fg-2">
-                Platform administrator?{" "}
-                <Link href="/auth/admin-login" className="text-signal underline-offset-4 hover:underline">
-                  Admin sign in
-                </Link>
-              </p>
             </div>
           )}
         </div>

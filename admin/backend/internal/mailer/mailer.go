@@ -7,6 +7,7 @@ import (
 	"log"
 	"mime"
 	"net/smtp"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -354,20 +355,46 @@ You will be notified once review completes.`, comp.OrganizerName, comp.Title, co
 	SendEmailAsync(comp.OrganizerEmail, subject, renderEmail(body))
 }
 
+func competitionPublicURLs(slug string) (subdomainHost, subdomainURL, standardURL string) {
+	mainURL := strings.TrimRight(os.Getenv("MAIN_SITE_URL"), "/")
+	if mainURL == "" {
+		mainURL = "http://localhost:3002"
+	}
+	standardURL = fmt.Sprintf("%s/competitions/%s", mainURL, slug)
+	parsed, err := url.Parse(mainURL)
+	if err != nil || parsed.Host == "" {
+		subdomainHost = fmt.Sprintf("%s.localhost:3002", slug)
+		subdomainURL = "http://" + subdomainHost
+		return
+	}
+	hostname := parsed.Hostname()
+	if hostname == "localhost" || hostname == "127.0.0.1" {
+		hostname = "localhost"
+	} else if strings.HasPrefix(hostname, "competitions.") {
+		hostname = strings.TrimPrefix(hostname, "competitions.")
+	}
+	subdomainHost = fmt.Sprintf("%s.%s", slug, hostname)
+	if port := parsed.Port(); port != "" {
+		subdomainHost += ":" + port
+	}
+	subdomainURL = fmt.Sprintf("%s://%s", parsed.Scheme, subdomainHost)
+	return
+}
+
 // SendCompetitionVerificationEmail sends the verification email to the organizer.
 func SendCompetitionVerificationEmail(comp *models.Competition, token string) {
 	if comp == nil || comp.OrganizerEmail == "" {
 		return
 	}
 
-	configURL := os.Getenv("CONFIG_PAGE_URL")
-	if configURL == "" {
-		configURL = os.Getenv("APP_URL")
+	mainURL := os.Getenv("MAIN_SITE_URL")
+	if mainURL == "" {
+		mainURL = os.Getenv("ARENA_FRONTEND_URL")
 	}
-	if configURL == "" {
-		configURL = "http://localhost:3006"
+	if mainURL == "" {
+		mainURL = "http://localhost:3002"
 	}
-	verifyURL := fmt.Sprintf("%s/verify-competition-request?token=%s", strings.TrimRight(configURL, "/"), token)
+	verifyURL := fmt.Sprintf("%s/verify-competition-request?token=%s", strings.TrimRight(mainURL, "/"), token)
 	body, err := executeTemplate(verificationEmailTemplate, verificationEmailData{
 		OrganizerName: comp.OrganizerName,
 		Title:         comp.Title,
@@ -394,7 +421,11 @@ func SendCompetitionVerifiedAdminAlert(comp *models.Competition) {
 	}
 
 	const adminEmail = "exploitx@citchennai.net"
-	const reviewURL = "http://localhost:3001/admin/competitions"
+	adminURL := strings.TrimRight(os.Getenv("ADMIN_URL"), "/")
+	if adminURL == "" {
+		adminURL = "http://localhost:3008"
+	}
+	reviewURL := adminURL + "/"
 
 	body, err := executeTemplate(adminAlertTemplate, adminAlertData{
 		Title:          comp.Title,
@@ -430,13 +461,15 @@ func SendCompetitionApprovedWardenNotification(comp *models.Competition, organiz
 	}
 
 	isSubdomainPlan := strings.ToLower(comp.Plan) == "pro" || strings.ToLower(comp.Plan) == "enterprise"
-	var publicURL string
+	_, subdomainURL, standardURL := competitionPublicURLs(comp.Slug)
+	publicURL := standardURL
 	if isSubdomainPlan {
-		publicURL = fmt.Sprintf("http://%s.localhost:3002", comp.Slug)
-	} else {
-		publicURL = fmt.Sprintf("http://localhost:3002/competitions/%s", comp.Slug)
+		publicURL = subdomainURL
 	}
-	configURL := os.Getenv("CONFIG_PAGE_URL")
+	configURL := os.Getenv("ORGANIZER_PANEL_URL")
+	if configURL == "" {
+		configURL = os.Getenv("CONFIG_PAGE_URL")
+	}
 	if configURL == "" {
 		configURL = os.Getenv("APP_URL")
 	}
@@ -474,15 +507,14 @@ func SendCompetitionApprovedOrganizerNotification(comp *models.Competition, orga
 
 	isSubdomainPlan := strings.ToLower(comp.Plan) == "pro" || strings.ToLower(comp.Plan) == "enterprise"
 
-	// Dedicated Subdomain URLs (for Pro & Enterprise):
-	subdomainHost := fmt.Sprintf("%s.localhost:3002", comp.Slug)
-	subdomainPublicUrl := fmt.Sprintf("http://%s.localhost:3002", comp.Slug)
-
-	// Standard URLs:
-	standardPublicUrl := fmt.Sprintf("http://localhost:3002/competitions/%s", comp.Slug)
+	// Dedicated Subdomain URLs (for Pro & Enterprise) and standard path URLs.
+	subdomainHost, subdomainPublicUrl, standardPublicUrl := competitionPublicURLs(comp.Slug)
 
 	// Organizer Config Portal URLs (Port 3006):
-	configURL := os.Getenv("CONFIG_PAGE_URL")
+	configURL := os.Getenv("ORGANIZER_PANEL_URL")
+	if configURL == "" {
+		configURL = os.Getenv("CONFIG_PAGE_URL")
+	}
 	if configURL == "" {
 		configURL = "http://localhost:3006"
 	}
@@ -506,7 +538,7 @@ func SendCompetitionApprovedOrganizerNotification(comp *models.Competition, orga
       Share this direct subdomain link with your event participants!
     </div>`, subdomainPublicUrl, subdomainPublicUrl)
 	} else {
-		domainDisplay = fmt.Sprintf("localhost:3002/competitions/%s (Standard Path)", comp.Slug)
+		domainDisplay = fmt.Sprintf("%s (Standard Path)", standardPublicUrl)
 		publicEventUrl = standardPublicUrl
 		subdomainNoticeHtml = fmt.Sprintf(`
     <div class="notice">
@@ -605,4 +637,53 @@ func SendCompetitionApprovedOrganizerNotification(comp *models.Competition, orga
 	)
 
 	SendEmailAsync(organizerEmail, subject, htmlBody)
+}
+
+// SendCompetitionChangesRequested notifies an organizer that the review team needs changes.
+func SendCompetitionChangesRequested(comp *models.Competition, message string) {
+	if comp == nil || comp.OrganizerEmail == "" {
+		return
+	}
+	mainURL := strings.TrimRight(os.Getenv("MAIN_SITE_URL"), "/")
+	if mainURL == "" {
+		mainURL = "http://localhost:3002"
+	}
+	body := fmt.Sprintf(`Hello %s,
+
+The platform review team requested changes to your competition application for "%s":
+
+%s
+
+Please submit an updated application at %s/host.
+
+Slug: %s`, comp.OrganizerName, comp.Title, message, mainURL, comp.Slug)
+	SendEmailAsync(comp.OrganizerEmail, fmt.Sprintf("Changes requested for %s | ExoQuest", comp.Title), renderEmail(body))
+}
+
+// SendCompetitionRejected notifies an organizer that their competition application was rejected.
+// It sends synchronously so the caller can keep the database transaction open until delivery succeeds.
+func SendCompetitionRejected(comp *models.Competition, reason string) error {
+	if comp == nil || strings.TrimSpace(comp.OrganizerEmail) == "" {
+		return fmt.Errorf("organizer email is required")
+	}
+	mainURL := strings.TrimRight(os.Getenv("MAIN_SITE_URL"), "/")
+	if mainURL == "" {
+		mainURL = "http://localhost:3002"
+	}
+	organizerName := strings.TrimSpace(comp.OrganizerName)
+	if organizerName == "" {
+		organizerName = "Organizer"
+	}
+	escapedReason := template.HTMLEscapeString(strings.TrimSpace(reason))
+	escapedTitle := template.HTMLEscapeString(comp.Title)
+	body := fmt.Sprintf(`<p>Hello %s,</p>
+<p>Your competition application for <strong>%s</strong> has been reviewed by the ExoQuest platform team and was not approved.</p>
+<div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 18px 20px; margin: 24px 0;">
+  <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #475569; margin-bottom: 10px;">Reason for rejection</div>
+  <p style="margin: 0; color: #0f172a; white-space: pre-wrap;">%s</p>
+</div>
+<p>You may review the requirements and submit a new application at <a href="%s/host">%s/host</a>.</p>
+<p style="color: #64748b; font-size: 12px;">Slug: <span style="font-family: monospace;">%s</span></p>`,
+		template.HTMLEscapeString(organizerName), escapedTitle, escapedReason, mainURL, mainURL, template.HTMLEscapeString(comp.Slug))
+	return SendEmail(comp.OrganizerEmail, fmt.Sprintf("Competition application update for %s | ExoQuest", comp.Title), renderEmail(body))
 }

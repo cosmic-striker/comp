@@ -202,6 +202,9 @@ func OrganizerLogin(c *fiber.Ctx) error {
 	if !authenticated {
 		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"message": "Invalid username or password"})
 	}
+	if comp == nil || !strings.EqualFold(strings.TrimSpace(comp.ApprovalStatus), "approved") || strings.EqualFold(strings.TrimSpace(comp.Status), "trashed") {
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"message": "Competition is pending approval or access has been revoked"})
+	}
 
 	token, err := middleware.GenerateOrganizerAccessToken(authID, authUsername, authRole, authEmail, authCompID)
 	if err != nil {
@@ -283,6 +286,9 @@ func VerifyOrganizerToken(c *fiber.Ctx) error {
 			return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"message": "Organizer account is suspended"})
 		}
 		comp, _ := findPgCompetition(ctx, credCompID)
+		if comp == nil || !strings.EqualFold(strings.TrimSpace(comp.ApprovalStatus), "approved") || strings.EqualFold(strings.TrimSpace(comp.Status), "trashed") {
+			return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"message": "Competition is pending approval or access has been revoked"})
+		}
 		authToken, err := middleware.GenerateOrganizerAccessToken(credID, credUsername, credRole, credEmail, credCompID)
 		if err != nil {
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"message": "Failed to create session token"})
@@ -325,6 +331,9 @@ func VerifyOrganizerToken(c *fiber.Ctx) error {
 	}
 
 	comp, _ := findPgCompetition(ctx, compID)
+	if comp == nil || !strings.EqualFold(strings.TrimSpace(comp.ApprovalStatus), "approved") || strings.EqualFold(strings.TrimSpace(comp.Status), "trashed") {
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"message": "Competition is pending approval or access has been revoked"})
+	}
 	authToken, err := middleware.GenerateOrganizerAccessToken(staffID, username, role, email, compID)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"message": "Failed to create session token"})
@@ -398,6 +407,10 @@ func GetOrganizerMe(c *fiber.Ctx) error {
 		!strings.EqualFold(tokenComp, compID) &&
 		(comp == nil || !strings.EqualFold(tokenComp, comp.Slug)) {
 		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"message": "Token is not scoped to this competition"})
+	}
+
+	if comp == nil || !strings.EqualFold(strings.TrimSpace(comp.ApprovalStatus), "approved") || strings.EqualFold(strings.TrimSpace(comp.Status), "trashed") {
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"message": "Competition is pending approval or access has been revoked"})
 	}
 
 	return c.JSON(fiber.Map{

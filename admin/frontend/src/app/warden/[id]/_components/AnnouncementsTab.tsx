@@ -21,6 +21,7 @@ interface AnnouncementsTabProps {
   setAnnType: (v: AnnType) => void;
   onSubmit: (e: FormEvent) => void;
   announcements: any[];
+  canManage?: boolean;
 }
 
 const STYLES: Array<{ id: AnnType; label: string; desc: string }> = [
@@ -29,12 +30,13 @@ const STYLES: Array<{ id: AnnType; label: string; desc: string }> = [
   { id: "background", label: "Background", desc: "Quiet entry in the news feed" },
 ];
 
-export function AnnouncementsTab({ annTitle, setAnnTitle, annMessage, setAnnMessage, annType, setAnnType, onSubmit, announcements }: AnnouncementsTabProps) {
+export function AnnouncementsTab({ annTitle, setAnnTitle, annMessage, setAnnMessage, annType, setAnnType, onSubmit, announcements, canManage = true }: AnnouncementsTabProps) {
   return (
     <div className="space-y-4">
       <SectionHeader title="Announcements" description="Send a message to every player in the competition." />
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className={canManage ? "grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" : "grid grid-cols-[minmax(0,1fr)] gap-6"}>
+        {canManage && (
         <Panel>
           <PanelHeader title="New announcement" />
           <form onSubmit={onSubmit} className="space-y-4 px-4 py-4 sm:px-5">
@@ -78,6 +80,7 @@ export function AnnouncementsTab({ annTitle, setAnnTitle, annMessage, setAnnMess
             </div>
           </form>
         </Panel>
+        )}
 
         <Panel>
           <PanelHeader title="Sent" description={announcements.length ? `${announcements.length} so far` : undefined} />

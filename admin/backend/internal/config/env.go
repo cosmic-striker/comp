@@ -49,7 +49,7 @@ func LoadConfig() *Config {
 		RedisURL:               getEnv("REDIS_URL", "redis://localhost:6379"),
 		JWTSecret:              getEnv("JWT_SECRET", ""),
 		JWTRefreshSecret:       getEnv("JWT_REFRESH_SECRET", ""),
-		CorsOrigin:             getEnv("ALLOWED_ORIGINS", "http://localhost:3006"),
+		CorsOrigin:             getEnv("ALLOWED_ORIGINS", "http://localhost:3006,http://localhost:3008"),
 		ApiPublicURL:           getEnv("API_PUBLIC_URL", fmt.Sprintf("http://localhost:%s", port)),
 		FrontendURL:            getEnv("FRONTEND_URL", "http://localhost:3006"),
 		SMTPHost:               getEnv("SMTP_HOST", ""),

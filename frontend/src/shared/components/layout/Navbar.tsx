@@ -6,15 +6,16 @@ import NextImage from "next/image";
 import { usePathname } from "next/navigation";
 import { useAuthStore } from "@/shared/modules/auth/authStore";
 import { useHydrated } from "@/shared/hooks/useHydrated";
+import apiClient from "@/shared/lib/apiClient";
 import { Container } from "./Container";
 import {
   Swords,
   LogOut,
-  Shield,
   HelpCircle,
   BookOpen,
   Flag,
   Settings,
+  Trophy,
 } from "lucide-react";
 import { Button } from "../ui/Button";
 
@@ -27,6 +28,7 @@ export function Navbar() {
   const pathname = usePathname();
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement>(null);
+  const [organizerEvent, setOrganizerEvent] = useState<{ slug: string; title?: string } | null>(null);
 
   const isAuthPage = pathname === "/auth/organizer-login" || pathname === "/login";
   const isConsolePage = pathname === "/organizer" || pathname === "/warden" || pathname?.endsWith("/warden");
@@ -76,17 +78,46 @@ export function Navbar() {
     isProd ? "https://writeups.exoquest.dev" : "http://localhost:3003"
   );
 
-  // Competitions admin/organizer console (port 3006 in development).
-  const configConsoleUrl = sanitizeDomain(
-    process.env.NEXT_PUBLIC_COMPETITIONS_CONFIG_URL,
-    isProd ? "https://admin.exoquest.dev" : "http://localhost:3006"
-  );
-
   const cleanLandingUrl = landingPageUrl.replace(/\/$/, "");
   const cleanPracticesUrl = practicesUrl.replace(/\/$/, "");
   const cleanCompetitionsUrl = competitionsUrl.replace(/\/$/, "");
   const cleanWriteupUrl = writeupUrl.replace(/\/$/, "");
-  const cleanConfigConsoleUrl = configConsoleUrl.replace(/\/$/, "");
+
+  const organizerRole = (user?.role || "").toLowerCase();
+  const canOwnEvent = ["organizer", "warden", "moderator", "event_moderator"].includes(organizerRole);
+
+  useEffect(() => {
+    if (!isAuthenticated || !canOwnEvent) {
+      setOrganizerEvent(null);
+      return;
+    }
+
+    let active = true;
+    apiClient
+      .get("/api/competitions/organizer/me")
+      .then((res) => {
+        const competition = res.data?.competition;
+        const approval = String(competition?.approvalStatus || "").toLowerCase();
+        const status = String(competition?.status || "").toLowerCase();
+        if (
+          active &&
+          competition?.slug &&
+          approval === "approved" &&
+          status !== "trashed"
+        ) {
+          setOrganizerEvent({ slug: competition.slug, title: competition.title });
+        } else if (active) {
+          setOrganizerEvent(null);
+        }
+      })
+      .catch(() => {
+        if (active) setOrganizerEvent(null);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, canOwnEvent, user?.id, user?.competitionId]);
 
   const handleLogout = () => {
     openLogoutConfirm({
@@ -199,6 +230,17 @@ export function Navbar() {
                       <span>Competition</span>
                     </a>
 
+                    {organizerEvent && (
+                      <a
+                        href={`${cleanCompetitionsUrl}/competitions/${encodeURIComponent(organizerEvent.slug)}`}
+                        onClick={() => setProfileMenuOpen(false)}
+                        className="flex items-center gap-2.5 px-4 py-2 text-gray-300 hover:bg-cyan-500/10 hover:text-white transition-colors"
+                      >
+                        <Trophy size={15} className="text-cyan-400 shrink-0" />
+                        <span>Your event</span>
+                      </a>
+                    )}
+
                     <a
                       href={cleanWriteupUrl}
                       onClick={() => setProfileMenuOpen(false)}
@@ -208,22 +250,6 @@ export function Navbar() {
                       <span>Writeup</span>
                     </a>
                   </div>
-
-                  {(user?.role === "admin" || user?.role === "superadmin") && (
-                    <>
-                      <div className="my-1 border-t border-white/[0.08]" />
-                      <div className="py-1">
-                        <a
-                          href={`${cleanConfigConsoleUrl}/auth/admin-login`}
-                          onClick={() => setProfileMenuOpen(false)}
-                          className="flex items-center gap-2.5 px-4 py-2 text-red-400 hover:bg-red-500/10 transition-colors"
-                        >
-                          <Shield size={15} className="shrink-0" />
-                          <span>Admin Console</span>
-                        </a>
-                      </div>
-                    </>
-                  )}
 
                   <div className="my-1 border-t border-white/[0.08]" />
 

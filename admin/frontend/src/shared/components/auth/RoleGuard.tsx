@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/shared/modules/auth/authStore";
 import { Loader2 } from "lucide-react";
+import { IS_PLATFORM_ADMIN_SURFACE } from "@/shared/lib/consoleSurface";
 
 interface RoleGuardProps {
   children: React.ReactNode;
@@ -13,8 +14,10 @@ interface RoleGuardProps {
 
 export function RoleGuard({
   children,
-  allowedRoles = ["admin", "superadmin", "warden", "organizer"],
-  fallbackUrl = "/host",
+  allowedRoles = IS_PLATFORM_ADMIN_SURFACE
+    ? ["admin", "superadmin"]
+    : ["warden", "organizer", "moderator", "event_moderator"],
+  fallbackUrl = IS_PLATFORM_ADMIN_SURFACE ? "/auth/admin-login" : "/auth/organizer-login",
 }: RoleGuardProps) {
   const router = useRouter();
   const { user, isAuthenticated, isLoading } = useAuthStore();
@@ -23,7 +26,8 @@ export function RoleGuard({
     if (!isLoading) {
       if (!isAuthenticated) {
         const currentPath = typeof window !== "undefined" ? window.location.pathname + window.location.search : "";
-        window.location.href = `/auth/organizer-login?returnTo=${encodeURIComponent(currentPath)}`;
+        const loginPath = IS_PLATFORM_ADMIN_SURFACE ? "/auth/admin-login" : "/auth/organizer-login";
+        window.location.href = `${loginPath}?returnTo=${encodeURIComponent(currentPath)}`;
         return;
       }
       if (user && allowedRoles.length > 0 && !allowedRoles.includes(user.role)) {

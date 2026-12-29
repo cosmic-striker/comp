@@ -6,10 +6,11 @@ import { usePathname } from "next/navigation";
 import { useAuthStore } from "@/shared/modules/auth/authStore";
 import { useHydrated } from "@/shared/hooks/useHydrated";
 import { Container } from "./Container";
-import { Swords, LogOut, Shield, Crown, BookOpen, Flag, KeyRound } from "lucide-react";
+import { Swords, LogOut, Shield, BookOpen, Flag, KeyRound } from "lucide-react";
 import { buttonClasses } from "../ui/Button";
 import { cn } from "@/shared/lib/cn";
 import { Wordmark } from "./Wordmark";
+import { IS_PLATFORM_ADMIN_SURFACE } from "@/shared/lib/consoleSurface";
 
 const menuItem =
   "flex h-9 items-center gap-2.5 rounded px-2.5 text-sm text-fg-2 transition-colors hover:bg-highlight hover:text-fg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-signal";
@@ -72,40 +73,50 @@ export function Navbar() {
   const cleanCompetitionsUrl = competitionsUrl.endsWith("/") ? competitionsUrl.slice(0, -1) : competitionsUrl;
   const cleanWriteupUrl = writeupUrl.endsWith("/") ? writeupUrl.slice(0, -1) : writeupUrl;
 
-  const isPlatformAdmin = user?.role === "admin" || user?.role === "superadmin";
-
   const handleLogout = async () => {
     setProfileMenuOpen(false);
     await logout();
   };
 
   const pathname = usePathname();
-  const navLinks = [
-    { href: "/", label: "Console", active: pathname === "/" },
-    { href: "/host", label: "Host a competition", active: pathname?.startsWith("/host") },
-  ];
+  const navLinks = IS_PLATFORM_ADMIN_SURFACE
+    ? [{ href: "/", label: "Review queue", active: pathname === "/" }]
+    : [
+        { href: "/", label: "Console", active: pathname === "/" },
+        { href: `${cleanCompetitionsUrl}/host`, label: "Host a competition", active: false },
+      ];
 
   return (
     <header className="sticky top-0 z-50 border-b border-line bg-canvas/95 backdrop-blur-sm">
       <Container className="flex h-14 items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-6">
           <Link href="/" aria-label="ExoQuest competition console home" className="inline-flex h-10 shrink-0 items-center rounded focus-visible:outline-offset-4">
-            <Wordmark product="Organizer" />
+            <Wordmark product={IS_PLATFORM_ADMIN_SURFACE ? "Platform admin" : "Organizer"} />
           </Link>
           <nav aria-label="Primary" className="hidden items-center gap-1 sm:flex">
-            {navLinks.map((l) => (
-              <Link
-                key={l.href}
-                href={l.href}
-                aria-current={l.active ? "page" : undefined}
-                className={cn(
-                  "inline-flex h-8 items-center rounded-md px-2.5 text-sm transition-colors",
-                  l.active ? "bg-raised text-fg" : "text-fg-2 hover:bg-raised hover:text-fg"
-                )}
-              >
-                {l.label}
-              </Link>
-            ))}
+            {navLinks.map((l) =>
+              l.href.startsWith("http") ? (
+                <a
+                  key={l.href}
+                  href={l.href}
+                  className="inline-flex h-8 items-center rounded-md px-2.5 text-sm text-fg-2 transition-colors hover:bg-raised hover:text-fg"
+                >
+                  {l.label}
+                </a>
+              ) : (
+                <Link
+                  key={l.href}
+                  href={l.href}
+                  aria-current={l.active ? "page" : undefined}
+                  className={cn(
+                    "inline-flex h-8 items-center rounded-md px-2.5 text-sm transition-colors",
+                    l.active ? "bg-raised text-fg" : "text-fg-2 hover:bg-raised hover:text-fg"
+                  )}
+                >
+                  {l.label}
+                </Link>
+              )
+            )}
           </nav>
         </div>
 
@@ -114,13 +125,16 @@ export function Navbar() {
             <div className="h-8 w-8 animate-pulse-slow rounded-full bg-highlight" aria-hidden="true" />
           ) : !isAuthenticated ? (
             <div className="flex items-center gap-2">
-              <Link href="/auth/organizer-login" className={buttonClasses("secondary", "sm")}>
-                <KeyRound size={13} aria-hidden="true" />
-                Staff sign in
-              </Link>
-              <Link href="/auth/admin-login" className={buttonClasses("primary", "sm")}>
-                Admin sign in
-              </Link>
+              {IS_PLATFORM_ADMIN_SURFACE ? (
+                <Link href="/auth/admin-login" className={buttonClasses("primary", "sm")}>
+                  Admin sign in
+                </Link>
+              ) : (
+                <Link href="/auth/organizer-login" className={buttonClasses("secondary", "sm")}>
+                  <KeyRound size={13} aria-hidden="true" />
+                  Staff sign in
+                </Link>
+              )}
             </div>
           ) : (
             <div
@@ -172,15 +186,6 @@ export function Navbar() {
                     <BookOpen size={15} aria-hidden="true" className="text-fg-3" />
                     Writeups
                   </a>
-                  {isPlatformAdmin && (
-                    <>
-                      <div className="my-1 border-t border-line" />
-                      <Link role="menuitem" href="/" onClick={() => setProfileMenuOpen(false)} className={menuItem}>
-                        <Crown size={15} aria-hidden="true" className="text-fg-3" />
-                        Platform administration
-                      </Link>
-                    </>
-                  )}
                   <div className="my-1 border-t border-line" />
                   <button
                     type="button"

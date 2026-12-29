@@ -15,9 +15,10 @@ interface WavesTabProps {
   onUpgrade: () => void;
   onRelease: (waveId: string, waveName: string) => void;
   onDelete: (waveId: string) => void;
+  canManage?: boolean;
 }
 
-export function WavesTab({ waves, plan, maxWaves, limitReached, isReleasingWave, onSchedule, onUpgrade, onRelease, onDelete }: WavesTabProps) {
+export function WavesTab({ waves, plan, maxWaves, limitReached, isReleasingWave, onSchedule, onUpgrade, onRelease, onDelete, canManage = true }: WavesTabProps) {
   const limitLabel = maxWaves === Infinity ? "no limit" : `${maxWaves} allowed`;
 
   return (
@@ -33,15 +34,17 @@ export function WavesTab({ waves, plan, maxWaves, limitReached, isReleasingWave,
           </>
         }
         actions={
-          limitReached ? (
-            <Button variant="secondary" onClick={onUpgrade} leftIcon={<Lock size={14} aria-hidden="true" />}>
-              Wave limit reached
-            </Button>
-          ) : (
-            <Button onClick={onSchedule} leftIcon={<Plus size={16} aria-hidden="true" />}>
-              Schedule wave
-            </Button>
-          )
+          canManage ? (
+            limitReached ? (
+              <Button variant="secondary" onClick={onUpgrade} leftIcon={<Lock size={14} aria-hidden="true" />}>
+                Wave limit reached
+              </Button>
+            ) : (
+              <Button onClick={onSchedule} leftIcon={<Plus size={16} aria-hidden="true" />}>
+                Schedule wave
+              </Button>
+            )
+          ) : undefined
         }
       />
 
@@ -64,20 +67,22 @@ export function WavesTab({ waves, plan, maxWaves, limitReached, isReleasingWave,
               </div>
               <div className="flex items-center gap-2 pl-7 sm:pl-0">
                 <Badge tone={w.published ? "ok" : "warn"}>{w.published ? "Released" : "Scheduled"}</Badge>
-                {!w.published && (
+                {canManage && !w.published && (
                   <Button variant="secondary" size="sm" onClick={() => onRelease(w.id, w.name)} disabled={isReleasingWave === w.id} isLoading={isReleasingWave === w.id}>
                     {isReleasingWave === w.id ? "Releasing…" : "Release now"}
                   </Button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => onDelete(w.id)}
-                  aria-label={`Delete wave ${w.name}`}
-                  title="Delete wave"
-                  className="inline-flex h-10 w-10 md:h-8 md:w-8 items-center justify-center rounded-md text-fg-3 transition-colors hover:bg-bad/10 hover:text-bad"
-                >
-                  <Trash2 size={14} aria-hidden="true" />
-                </button>
+                {canManage && (
+                  <button
+                    type="button"
+                    onClick={() => onDelete(w.id)}
+                    aria-label={`Delete wave ${w.name}`}
+                    title="Delete wave"
+                    className="inline-flex h-10 w-10 md:h-8 md:w-8 items-center justify-center rounded-md text-fg-3 transition-colors hover:bg-bad/10 hover:text-bad"
+                  >
+                    <Trash2 size={14} aria-hidden="true" />
+                  </button>
+                )}
               </div>
             </li>
           ))}

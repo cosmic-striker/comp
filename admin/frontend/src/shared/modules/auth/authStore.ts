@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import axios from "axios";
+import { IS_PLATFORM_ADMIN_SURFACE } from "@/shared/lib/consoleSurface";
 
 export interface User {
   id: string;
@@ -195,7 +196,7 @@ export const useAuthStore = create<AuthState>()(
         get().clearAuth();
 
         if (typeof window !== "undefined") {
-          window.location.href = isPlatformAdmin ? "/auth/admin-login" : "/auth/organizer-login";
+          window.location.href = IS_PLATFORM_ADMIN_SURFACE ? "/auth/admin-login" : "/auth/organizer-login";
         }
       },
 
@@ -221,6 +222,10 @@ export const useAuthStore = create<AuthState>()(
 
         const role = String(payload.role || "").toLowerCase();
         const isPlatformAdmin = role === "admin" || role === "superadmin";
+        if (isPlatformAdmin !== IS_PLATFORM_ADMIN_SURFACE) {
+          get().clearAuth();
+          return false;
+        }
 
         try {
           if (isPlatformAdmin) {
