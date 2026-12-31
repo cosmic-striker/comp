@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, MessageSquareText, RefreshCw, XCircle } from "lucide-react";
+import { Check, CreditCard, MessageSquareText, RefreshCw, Rocket, XCircle } from "lucide-react";
+import { HostSettingsPanel } from "@/app/platform-admin/HostSettingsPanel";
 import apiClient from "@/shared/lib/apiClient";
 import { RoleGuard } from "@/shared/components/auth/RoleGuard";
 import { Navbar } from "@/shared/components/layout/Navbar";
@@ -30,29 +31,44 @@ interface AdminCompetition {
   plan: string;
   participationType: string;
   emailVerified: boolean;
+  requestStatus: string;
+  totalPriceCents: number;
+  paymentSubmittedAt?: string | null;
+  paymentConfirmedAt?: string | null;
   startTime: string;
   endTime: string;
   createdAt: string;
   updatedAt: string;
 }
 
-type ReviewFilter = "pending" | "changes_requested" | "approved" | "rejected" | "all";
-type ActionKind = "approve" | "reject" | "changes";
+type ReviewFilter = "pending_email_verification" | "pending_review" | "approved_awaiting_payment" | "payment_submitted" | "payment_confirmed" | "live" | "rejected" | "all";
+type ActionKind = "approve" | "reject" | "changes" | "confirm-payment" | "host-event";
 
 const FILTERS: Array<{ value: ReviewFilter; label: string }> = [
-  { value: "pending", label: "Pending review" },
-  { value: "changes_requested", label: "Changes requested" },
-  { value: "approved", label: "Approved" },
+  { value: "pending_email_verification", label: "Email pending" },
+  { value: "pending_review", label: "Pending review" },
+  { value: "approved_awaiting_payment", label: "Awaiting payment" },
+  { value: "payment_submitted", label: "Payment submitted" },
+  { value: "payment_confirmed", label: "Payment confirmed" },
+  { value: "live", label: "Live" },
   { value: "rejected", label: "Rejected" },
   { value: "all", label: "All" },
 ];
 
-function approvalTone(status: string) {
-  const value = status.toLowerCase();
-  if (value === "approved") return "ok" as const;
-  if (value === "rejected") return "bad" as const;
-  if (value === "pending" || value === "changes_requested") return "warn" as const;
+function requestStatusTone(status: string) {
+  if (status === "live" || status === "payment_confirmed") return "ok" as const;
+  if (status === "rejected") return "bad" as const;
+  if (status === "payment_submitted" || status === "approved_awaiting_payment") return "warn" as const;
+  if (status === "pending_review") return "signal" as const;
   return "neutral" as const;
+}
+
+function requestStatusLabel(status: string) {
+  return humanize(status || "pending_review");
+}
+
+function formatINR(cents?: number) {
+  return `₹${((cents || 0) / 100).toLocaleString("en-IN")}`;
 }
 
 function formatDate(iso?: string) {
@@ -70,7 +86,7 @@ function formatDate(iso?: string) {
 
 export function PlatformAdminDashboard() {
   const [competitions, setCompetitions] = useState<AdminCompetition[]>([]);
-  const [filter, setFilter] = useState<ReviewFilter>("pending");
+  const [filter, setFilter] = useState<ReviewFilter>("pending_review");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -83,7 +99,7 @@ export function PlatformAdminDashboard() {
     setLoading(true);
     setError(null);
     try {
-      const params = filter === "all" ? {} : { approvalStatus: filter };
+      const params = filter === "all" ? {} : { requestStatus: filter };
       const res = await apiClient.get("/api/admin/competitions", { params });
       setCompetitions(Array.isArray(res.data?.competitions) ? res.data.competitions : []);
     } catch (err: any) {
@@ -120,7 +136,7 @@ export function PlatformAdminDashboard() {
     if (!action) return;
     const { kind, competition } = action;
     const trimmed = message.trim();
-    if (kind !== "approve" && !trimmed) {
+    if (kind !== "approve" && kind !== "confirm-payment" && kind !== "host-event" && !trimmed) {
       setActionError(kind === "changes" ? "Describe the changes the organizer needs to make." : "Provide a rejection reason.");
       return;
     }
@@ -130,6 +146,10 @@ export function PlatformAdminDashboard() {
       let res;
       if (kind === "approve") {
         res = await apiClient.post(`/api/admin/competitions/${competition.id}/approve`, {});
+      } else if (kind === "confirm-payment") {
+        res = await apiClient.post(`/api/admin/competitions/${competition.id}/confirm-payment`, {});
+      } else if (kind === "host-event") {
+        res = await apiClient.post(`/api/admin/competitions/${competition.id}/host-event`, {});
       } else if (kind === "reject") {
         res = await apiClient.post(`/api/admin/competitions/${competition.id}/reject`, { reason: trimmed });
       } else {
@@ -154,7 +174,7 @@ export function PlatformAdminDashboard() {
           <Container className="space-y-6">
             <PageHeader
               title="Competition review queue"
-              description="Review host applications, request changes, and approve competitions. Approved events are the only ones that can open the organizer console."
+              description="Review host applications, approve requests, confirm payments, and launch Host events. Approving a request only enables payment; credentials are issued by Host event after payment confirmation."
               actions={
                 <Button variant="secondary" size="sm" onClick={loadCompetitions} isLoading={loading}>
                   <RefreshCw size={14} aria-hidden="true" />
@@ -169,6 +189,8 @@ export function PlatformAdminDashboard() {
                 {notice}
               </InlineAlert>
             )}
+
+            <HostSettingsPanel />
 
             <div role="tablist" aria-label="Filter competition requests" className="flex flex-wrap gap-2">
               {FILTERS.map((item) => (
@@ -219,7 +241,7 @@ export function PlatformAdminDashboard() {
             ) : competitions.length === 0 ? (
               <EmptyState
                 title="No competition requests here"
-                body={filter === "pending" ? "There are no applications waiting for review." : "No competitions match this filter."}
+                body={filter === "pending_review" ? "There are no applications waiting for review." : "No competitions match this filter."}
               />
             ) : (
               <Table>
@@ -229,8 +251,8 @@ export function PlatformAdminDashboard() {
                     <Th>Competition</Th>
                     <Th>Organizer</Th>
                     <Th>Plan</Th>
-                    <Th>Status</Th>
-                    <Th>Approval</Th>
+                    <Th>Request status</Th>
+                    <Th>Total</Th>
                     <Th>Submitted</Th>
                     <Th align="right">Actions</Th>
                   </tr>
@@ -252,22 +274,23 @@ export function PlatformAdminDashboard() {
                         <p className="truncate text-xs text-fg-3">{comp.organizerEmail || "—"}</p>
                       </Td>
                       <Td label="Plan" className="capitalize">{comp.plan || "—"}</Td>
-                      <Td label="Status">
-                        <Badge tone={comp.emailVerified ? "ok" : "warn"} dot>
-                          {comp.emailVerified ? humanize(comp.status) : "Email unverified"}
+                      <Td label="Request status">
+                        <Badge tone={requestStatusTone(comp.requestStatus)} dot>
+                          {requestStatusLabel(comp.requestStatus)}
                         </Badge>
+                        {!comp.emailVerified && comp.requestStatus === "pending_email_verification" && (
+                          <p className="mt-1 text-xs text-fg-3">Email unverified</p>
+                        )}
                       </Td>
-                      <Td label="Approval">
-                        <Badge tone={approvalTone(comp.approvalStatus)}>
-                          {humanize(comp.approvalStatus || "pending")}
-                        </Badge>
+                      <Td label="Total" className="whitespace-nowrap font-mono tabular-nums">
+                        {formatINR(comp.totalPriceCents)}
                       </Td>
                       <Td label="Submitted" className="whitespace-nowrap font-mono text-label tabular-nums">
                         {formatDate(comp.createdAt)}
                       </Td>
                       <Td align="right" className="max-md:mt-2 max-md:justify-end">
                         <div className="flex flex-wrap items-center justify-end gap-1">
-                          {(comp.approvalStatus || "pending").toLowerCase() !== "approved" && (
+                          {comp.requestStatus === "pending_review" && (
                             <>
                               <Button variant="primary" size="sm" onClick={() => openAction("approve", comp)}>
                                 <Check size={14} aria-hidden="true" />
@@ -282,6 +305,18 @@ export function PlatformAdminDashboard() {
                                 Reject
                               </Button>
                             </>
+                          )}
+                          {comp.requestStatus === "payment_submitted" && (
+                            <Button variant="primary" size="sm" onClick={() => openAction("confirm-payment", comp)}>
+                              <CreditCard size={14} aria-hidden="true" />
+                              Confirm payment
+                            </Button>
+                          )}
+                          {comp.requestStatus === "payment_confirmed" && (
+                            <Button variant="primary" size="sm" onClick={() => openAction("host-event", comp)}>
+                              <Rocket size={14} aria-hidden="true" />
+                              Host event
+                            </Button>
                           )}
                         </div>
                       </Td>
@@ -300,7 +335,11 @@ export function PlatformAdminDashboard() {
         onClose={closeAction}
         title={
           action?.kind === "approve"
-            ? "Approve this competition?"
+            ? "Approve this request?"
+            : action?.kind === "confirm-payment"
+            ? "Confirm payment received?"
+            : action?.kind === "host-event"
+            ? "Launch Host event?"
             : action?.kind === "reject"
             ? "Reject this competition?"
             : "Request changes"
@@ -320,7 +359,15 @@ export function PlatformAdminDashboard() {
               onClick={submitAction}
               isLoading={submitting}
             >
-              {action?.kind === "approve" ? "Approve and send credentials" : action?.kind === "reject" ? "Reject request" : "Send request"}
+              {action?.kind === "approve"
+                ? "Approve request"
+                : action?.kind === "confirm-payment"
+                ? "Confirm payment"
+                : action?.kind === "host-event"
+                ? "Host event"
+                : action?.kind === "reject"
+                ? "Reject request"
+                : "Send request"}
             </Button>
           </div>
         }
@@ -333,7 +380,15 @@ export function PlatformAdminDashboard() {
           )}
           {action?.kind === "approve" ? (
             <p className="text-sm leading-relaxed text-fg-2">
-              Organizer credentials will be generated and emailed automatically. The event becomes available in the organizer console immediately after approval.
+              The request moves to Awaiting payment and payment instructions/QR become visible to the host. Organizer credentials are not issued yet; they are sent only by Host event after payment is confirmed.
+            </p>
+          ) : action?.kind === "confirm-payment" ? (
+            <p className="text-sm leading-relaxed text-fg-2">
+              Confirm that payment has been received. The request moves to Payment confirmed and the Host event action becomes available. The competition does not go live yet.
+            </p>
+          ) : action?.kind === "host-event" ? (
+            <p className="text-sm leading-relaxed text-fg-2">
+              This launches the competition: it becomes live, organizer credentials are generated and emailed, and an audit entry is recorded. This action is only available after payment confirmation.
             </p>
           ) : (
             <Field

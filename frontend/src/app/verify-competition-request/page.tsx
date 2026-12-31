@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { CheckCircle2, XCircle, Loader2 } from "lucide-react";
 import apiClient from "@/shared/lib/apiClient";
+import { verificationDestination } from "@/shared/lib/hostFlow";
 import { Navbar } from "@/shared/components/layout/Navbar";
 import { Footer } from "@/shared/components/layout/Footer";
 import { PageFrame } from "@/shared/components/console/PageFrame";
@@ -20,6 +21,7 @@ function VerifyContent() {
   const [loading, setLoading] = useState(true);
   const [success, setSuccess] = useState(false);
   const [competition, setCompetition] = useState<any>(null);
+  const [hostToken, setHostToken] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [countdown, setCountdown] = useState(5);
   const [autoRedirectPaused, setAutoRedirectPaused] = useState(false);
@@ -38,6 +40,7 @@ function VerifyContent() {
         if (isMounted) {
           setSuccess(true);
           setCompetition(res.data?.competition || null);
+          setHostToken(res.data?.hostToken || "");
         }
       } catch (err: any) {
         if (isMounted) {
@@ -56,12 +59,14 @@ function VerifyContent() {
     };
   }, [token]);
 
-  // 5-second auto redirect countdown when verified
+  const statusHref = competition?.id ? verificationDestination(competition.id, hostToken) : "/host";
+
+  // 5-second auto redirect to the host request status page when verified.
   useEffect(() => {
     if (!success || autoRedirectPaused) return;
 
     if (countdown <= 0) {
-      router.push("/competitions");
+      router.push(statusHref);
       return;
     }
 
@@ -70,7 +75,7 @@ function VerifyContent() {
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [success, countdown, autoRedirectPaused, router]);
+  }, [success, countdown, autoRedirectPaused, router, statusHref]);
 
   if (loading) {
     return (
@@ -89,8 +94,8 @@ function VerifyContent() {
           <CheckCircle2 size={22} aria-hidden="true" className="text-ok" />
           <h1 className="mt-4 text-xl font-semibold text-fg">Email verified. Your request is in review.</h1>
           <p className="mt-2 text-sm leading-relaxed text-fg-2">
-            The platform team reviews new competitions before they go live. Once yours is approved, console access is sent to{" "}
-            <span className="text-fg">{competition?.organizerEmail || "your email"}</span>.
+            We sent your request to the platform team. You can follow review and payment status on your host page; a verification
+            email is not required again. Updates are also sent to <span className="text-fg">{competition?.organizerEmail || "your email"}</span>.
           </p>
         </div>
 
@@ -119,7 +124,7 @@ function VerifyContent() {
           {!autoRedirectPaused && (
             <div className="mb-4">
               <p className="text-sm text-fg-2" aria-live="polite">
-                Going to the competitions arena in <span className="font-mono tabular-nums text-fg">{countdown}s</span>
+                Going to your request status page in <span className="font-mono tabular-nums text-fg">{countdown}s</span>
               </p>
               <div className="mt-2 h-1 overflow-hidden rounded-full bg-highlight" aria-hidden="true">
                 <div className="h-full bg-signal transition-[width] duration-1000 ease-linear" style={{ width: `${(countdown / 5) * 100}%` }} />
@@ -127,7 +132,7 @@ function VerifyContent() {
             </div>
           )}
           <div className="flex flex-col gap-2 sm:flex-row">
-            <Button onClick={() => router.push("/competitions")}>Go to the arena now</Button>
+            <Button onClick={() => router.push(statusHref)}>View request status now</Button>
             {!autoRedirectPaused && (
               <Button variant="ghost" onClick={() => setAutoRedirectPaused(true)}>
                 Stay on this page

@@ -282,6 +282,8 @@ func SubmitHostRequest(c *fiber.Ctx) error {
 		})
 	}
 
+	_, _ = database.CompPool.Exec(ctx, `UPDATE competition.competitions SET request_status = 'pending_email_verification' WHERE id = $1::uuid`, newComp.ID)
+
 	// Dispatch verification email to Organizer
 	mailer.SendCompetitionVerificationEmail(&newComp, token)
 
@@ -348,11 +350,15 @@ func VerifyCompetitionEmailToken(c *fiber.Ctx) error {
 		})
 	}
 
+	hostToken, _ := signAdminHostToken(comp.ID)
+
 	// If already verified, return 200 OK idempotently
 	if comp.EmailVerified {
 		return c.JSON(fiber.Map{
 			"success":         true,
 			"alreadyVerified": true,
+			"requestStatus":   "pending_review",
+			"hostToken":       hostToken,
 			"message":         "Email is already verified! Your tournament application is queued for administrator review.",
 			"competition":     comp,
 		})
@@ -368,7 +374,7 @@ func VerifyCompetitionEmailToken(c *fiber.Ctx) error {
 	updateQuery := `
 		UPDATE competition.competitions
 		SET email_verified = true, status = 'pending_approval', approval_status = 'pending',
-			email_verification_token = NULL, updated_at = NOW()
+			request_status = 'pending_review', email_verification_token = NULL, updated_at = NOW()
 		WHERE id = $1::uuid AND email_verification_token = $2
 		RETURNING
 			id::text, title, slug, COALESCE(description, ''), primary_domain,
@@ -402,9 +408,11 @@ func VerifyCompetitionEmailToken(c *fiber.Ctx) error {
 	mailer.SendCompetitionVerifiedAdminAlert(updatedComp)
 
 	return c.JSON(fiber.Map{
-		"success":     true,
-		"message":     "Email verified successfully! Your application is now queued for administrator review.",
-		"competition": updatedComp,
+		"success":       true,
+		"requestStatus": "pending_review",
+		"hostToken":     hostToken,
+		"message":       "Email verified successfully! Your application is now queued for administrator review.",
+		"competition":   updatedComp,
 	})
 }
 

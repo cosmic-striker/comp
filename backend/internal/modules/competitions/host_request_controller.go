@@ -2,8 +2,10 @@ package competitions
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"regexp"
 	"strings"
 	"time"
@@ -21,6 +23,8 @@ type CreateHostRequestPayload struct {
 	Description           string    `json:"description"`
 	Slug                  string    `json:"slug"`
 	Plan                  string    `json:"plan"`
+	PlanID                string    `json:"planId"`
+	FeatureIDs            []string  `json:"featureIds"`
 	ParticipationType     string    `json:"participationType"`
 	TeamBased             *bool     `json:"teamBased"`
 	TeamSize              int       `json:"teamSize"`
@@ -93,17 +97,22 @@ func SubmitHostRequest(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"message": "End time must be after the start time."})
 	}
 
-	// Duration plan limits check
-	plan := strings.ToLower(strings.TrimSpace(payload.Plan))
-	if plan == "" {
-		plan = "basic"
-	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
 
-	maxDurationHours := 10.0
-	if plan == "pro" {
-		maxDurationHours = 50.0
-	} else if plan == "enterprise" {
-		maxDurationHours = 100.0
+	planKey := strings.ToLower(strings.TrimSpace(payload.Plan))
+	if strings.TrimSpace(payload.PlanID) == "" && planKey == "" {
+		planKey = "basic"
+	}
+	selection, err := resolveHostSelection(ctx, payload.PlanID, planKey, payload.FeatureIDs)
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"message": err.Error()})
+	}
+	plan := selection.Plan.Key
+
+	maxDurationHours := float64(selection.Plan.MaxDurationHours)
+	if maxDurationHours <= 0 {
+		maxDurationHours = 24
 	}
 
 	eventDurationHours := payload.EndTime.Sub(payload.StartTime).Hours()
@@ -132,9 +141,6 @@ func SubmitHostRequest(c *fiber.Ctx) error {
 	}, slug)
 
 	// Check slug uniqueness
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
 	if database.CompPool != nil {
 		var count int
 		_ = database.CompPool.QueryRow(ctx, `SELECT COUNT(*) FROM competition.competitions WHERE slug = $1;`, slug).Scan(&count)
@@ -156,33 +162,33 @@ func SubmitHostRequest(c *fiber.Ctx) error {
 	if teamSize <= 0 && payload.MaxTeamSize > 0 {
 		teamSize = payload.MaxTeamSize
 	}
-	if partType == "team" && teamSize < 2 {
-		teamSize = 4
-	} else if partType == "individual" {
+	maxTeamSize := selection.Plan.MaxTeamSize
+	if maxTeamSize <= 0 {
+		maxTeamSize = 20
+	}
+	if partType == "team" {
+		if teamSize < 2 {
+			teamSize = 4
+		}
+		if teamSize > maxTeamSize {
+			teamSize = maxTeamSize
+		}
+	} else {
 		teamSize = 1
 	}
 
-	// Quotas
-	maxWaves := payload.MaxWaves
+	// Quotas are derived from the admin-configured plan, never trusted from the client.
+	maxWaves := selection.Plan.MaxWaves
 	if maxWaves <= 0 {
-		if plan == "basic" {
-			maxWaves = 2
-		} else if plan == "pro" {
-			maxWaves = 10
-		} else {
-			maxWaves = 25
-		}
+		maxWaves = 10
 	}
-
-	maxInstances := payload.MaxInstances
+	maxInstances := selection.Plan.MaxInstances
 	if maxInstances <= 0 {
-		if plan == "basic" {
-			maxInstances = 10
-		} else if plan == "pro" {
-			maxInstances = 25
-		} else {
-			maxInstances = 50
-		}
+		maxInstances = 25
+	}
+	selectedKeys := map[string]bool{}
+	for _, feature := range selection.Features {
+		selectedKeys[feature.Key] = true
 	}
 
 	dynScoring := true
@@ -227,12 +233,12 @@ func SubmitHostRequest(c *fiber.Ctx) error {
 		ContactPhone:           payload.ContactPhone,
 		MaxWaves:               maxWaves,
 		MaxInstances:           maxInstances,
-		CheatDetectionEnabled:  plan != "basic",
-		WebhookEnabled:         plan != "basic",
-		DataExportEnabled:      plan != "basic",
-		MailServiceEnabled:     plan != "basic",
-		CustomThemeAccess:      plan == "enterprise",
-		IPRestrictionEnabled:   plan == "enterprise",
+		CheatDetectionEnabled:  selectedKeys["cheat_detection"],
+		WebhookEnabled:         selectedKeys["webhooks"],
+		DataExportEnabled:      selectedKeys["data_export"],
+		MailServiceEnabled:     selectedKeys["mail_service"],
+		CustomThemeAccess:      selectedKeys["custom_theme"],
+		IPRestrictionEnabled:   selectedKeys["ip_restriction"],
 		Banner:                 payload.Banner,
 		Rules:                  payload.Rules,
 		DynamicScoring:         dynScoring,
@@ -248,7 +254,12 @@ func SubmitHostRequest(c *fiber.Ctx) error {
 		})
 	}
 
-	_, err := database.CompPool.Exec(ctx, `
+	selectedJSON, err := json.Marshal(selection.Features)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"message": "Failed to record selected features"})
+	}
+
+	_, err = database.CompPool.Exec(ctx, `
 		INSERT INTO competition.competitions (
 			id, title, slug, description, starts_at, ends_at, status, approval_status,
 			email_verified, email_verification_token, token_expires_at, plan, participation_mode,
@@ -256,7 +267,8 @@ func SubmitHostRequest(c *fiber.Ctx) error {
 			organization, contact_phone, max_waves, max_instances, cheat_detection_enabled,
 			webhook_enabled, data_export_enabled, mail_service_enabled, custom_theme_access,
 			ip_restriction_enabled, banner_url, rules, dynamic_scoring, scoreboard_visibility,
-			tags, primary_domain, created_at, updated_at
+			tags, primary_domain, created_at, updated_at, request_status, host_plan_id,
+			host_plan_name, selected_features, total_price_cents
 		) VALUES (
 			$1, $2, $3, $4, $5, $6, $7, $8,
 			$9, $10, $11, $12, $13,
@@ -264,16 +276,18 @@ func SubmitHostRequest(c *fiber.Ctx) error {
 			$20, $21, $22, $23, $24,
 			$25, $26, $27, $28,
 			$29, $30, $31, $32, $33,
-			$34, $35, $36, $37
+			$34, $35, $36, $37,
+			$38, $39, $40, $41, $42
 		);
 	`,
 		compID, title, slug, payload.Description, payload.StartTime, payload.EndTime, "pending_email_verification", "pending",
 		false, token, now.Add(24*time.Hour), plan, partType,
 		1, teamSize, userID, orgEmail, orgName, orgEmail,
-		payload.Organization, payload.ContactPhone, maxWaves, maxInstances, plan != "basic",
-		plan != "basic", plan != "basic", plan != "basic", plan == "enterprise",
-		plan == "enterprise", payload.Banner, payload.Rules, dynScoring, "public",
-		tags, primaryDomain, now, now,
+		payload.Organization, payload.ContactPhone, maxWaves, maxInstances, selectedKeys["cheat_detection"],
+		selectedKeys["webhooks"], selectedKeys["data_export"], selectedKeys["mail_service"], selectedKeys["custom_theme"],
+		selectedKeys["ip_restriction"], payload.Banner, payload.Rules, dynScoring, "public",
+		tags, primaryDomain, now, now, "pending_email_verification", selection.Plan.ID,
+		selection.Plan.Name, string(selectedJSON), selection.TotalPriceCents,
 	)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
@@ -285,13 +299,16 @@ func SubmitHostRequest(c *fiber.Ctx) error {
 	mailer.SendCompetitionVerificationEmail(&newComp, token)
 
 	return c.Status(fiber.StatusCreated).JSON(fiber.Map{
-		"success":        true,
-		"status":         "pending_email_verification",
-		"message":        "Competition application dispatched! A verification email has been sent to your inbox.",
-		"competition":    newComp,
-		"competitionId":  newComp.ID,
-		"slug":           newComp.Slug,
-		"organizerEmail": newComp.OrganizerEmail,
+		"success":         true,
+		"status":          "pending_email_verification",
+		"requestStatus":   "pending_email_verification",
+		"planName":        selection.Plan.Name,
+		"totalPriceCents": selection.TotalPriceCents,
+		"message":         "Competition application dispatched! A verification email has been sent to your inbox.",
+		"competition":     newComp,
+		"competitionId":   newComp.ID,
+		"slug":            newComp.Slug,
+		"organizerEmail":  newComp.OrganizerEmail,
 	})
 }
 
@@ -370,11 +387,19 @@ func VerifyCompetitionEmailToken(c *fiber.Ctx) error {
 		comp.TokenExpiresAt = *tokenExpiresAt
 	}
 
+	hostToken, tokenErr := signHostToken(comp.ID)
+	if tokenErr != nil {
+		log.Printf("[Competitions] host access token signing failed for %s: %v", comp.ID, tokenErr)
+		hostToken = ""
+	}
+
 	// If already verified, return 200 OK idempotently
 	if comp.EmailVerified {
 		return c.JSON(fiber.Map{
 			"success":         true,
 			"alreadyVerified": true,
+			"requestStatus":   effectiveRequestStatus(comp.Status, comp.ApprovalStatus, ""),
+			"hostToken":       hostToken,
 			"message":         "Email is already verified! Your tournament application is queued for administrator review.",
 			"competition":     comp,
 		})
@@ -391,7 +416,7 @@ func VerifyCompetitionEmailToken(c *fiber.Ctx) error {
 	cmdTag, err := database.CompPool.Exec(ctx, `
 		UPDATE competition.competitions
 		SET email_verified = TRUE, status = 'pending_approval', approval_status = 'pending',
-			email_verification_token = NULL, updated_at = $1
+			request_status = 'pending_review', email_verification_token = NULL, updated_at = $1
 		WHERE id::text = $2 AND email_verification_token = $3;
 	`, now, comp.ID, token)
 	if err != nil {
@@ -415,9 +440,11 @@ func VerifyCompetitionEmailToken(c *fiber.Ctx) error {
 	mailer.SendCompetitionVerifiedAdminAlert(&comp)
 
 	return c.JSON(fiber.Map{
-		"success":     true,
-		"message":     "Email verified successfully! Your application is now queued for administrator review.",
-		"competition": comp,
+		"success":       true,
+		"requestStatus": "pending_review",
+		"hostToken":     hostToken,
+		"message":       "Email verified successfully! Your application is now queued for administrator review.",
+		"competition":   comp,
 	})
 }
 

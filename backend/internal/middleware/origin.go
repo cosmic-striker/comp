@@ -35,9 +35,21 @@ func OriginAllowed(origin, allowedOrigins, nodeEnv string) bool {
 	if !ok {
 		return false
 	}
+	localhostParent := ""
+	if strings.HasSuffix(host, ".localhost") {
+		label := strings.TrimSuffix(host, ".localhost")
+		if label != "" && !strings.Contains(label, ".") {
+			if parsed, err := url.Parse(canonical); err == nil {
+				localhostParent = parsed.Scheme + "://localhost"
+				if port := parsed.Port(); port != "" {
+					localhostParent += ":" + port
+				}
+			}
+		}
+	}
 	for _, entry := range strings.Split(allowedOrigins, ",") {
 		configured, _, valid := parseOrigin(entry)
-		if valid && configured == canonical {
+		if valid && (configured == canonical || (localhostParent != "" && configured == localhostParent)) {
 			return true
 		}
 	}

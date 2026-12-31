@@ -23,7 +23,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"golang.org/x/crypto/bcrypt"
 )
 
 var (
@@ -560,23 +559,27 @@ func DeleteCompetition(c *fiber.Ctx) error {
 }
 
 type adminCompetitionRow struct {
-	ID                string    `json:"id"`
-	Title             string    `json:"title"`
-	Slug              string    `json:"slug"`
-	Description       string    `json:"description"`
-	Status            string    `json:"status"`
-	ApprovalStatus    string    `json:"approvalStatus"`
-	RejectionReason   string    `json:"rejectionReason"`
-	OrganizerName     string    `json:"organizerName"`
-	OrganizerEmail    string    `json:"organizerEmail"`
-	Organization      string    `json:"organization"`
-	Plan              string    `json:"plan"`
-	ParticipationMode string    `json:"participationType"`
-	EmailVerified     bool      `json:"emailVerified"`
-	StartTime         time.Time `json:"startTime"`
-	EndTime           time.Time `json:"endTime"`
-	CreatedAt         time.Time `json:"createdAt"`
-	UpdatedAt         time.Time `json:"updatedAt"`
+	ID                 string     `json:"id"`
+	Title              string     `json:"title"`
+	Slug               string     `json:"slug"`
+	Description        string     `json:"description"`
+	Status             string     `json:"status"`
+	ApprovalStatus     string     `json:"approvalStatus"`
+	RejectionReason    string     `json:"rejectionReason"`
+	OrganizerName      string     `json:"organizerName"`
+	OrganizerEmail     string     `json:"organizerEmail"`
+	Organization       string     `json:"organization"`
+	Plan               string     `json:"plan"`
+	ParticipationMode  string     `json:"participationType"`
+	EmailVerified      bool       `json:"emailVerified"`
+	RequestStatus      string     `json:"requestStatus"`
+	TotalPriceCents    int        `json:"totalPriceCents"`
+	PaymentSubmittedAt *time.Time `json:"paymentSubmittedAt,omitempty"`
+	PaymentConfirmedAt *time.Time `json:"paymentConfirmedAt,omitempty"`
+	StartTime          time.Time  `json:"startTime"`
+	EndTime            time.Time  `json:"endTime"`
+	CreatedAt          time.Time  `json:"createdAt"`
+	UpdatedAt          time.Time  `json:"updatedAt"`
 }
 
 // ListCompetitions returns all non-trashed competitions for the platform-admin
@@ -586,12 +589,15 @@ func ListCompetitions(c *fiber.Ctx) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	statusFilter := strings.ToLower(strings.TrimSpace(c.Query("approvalStatus")))
+	requestFilter := strings.ToLower(strings.TrimSpace(c.Query("requestStatus")))
 	rows, err := database.CompPool.Query(ctx, `
 		SELECT id::text, title, slug, COALESCE(description, ''), status,
 		       COALESCE(approval_status, 'approved'), COALESCE(rejection_reason, ''),
 		       COALESCE(organizer_name, ''), COALESCE(organizer_email::text, ''),
 		       COALESCE(organization, ''), COALESCE(plan, 'pro'), participation_mode,
-		       COALESCE(email_verified, false), starts_at, ends_at, created_at, updated_at
+		       COALESCE(email_verified, false), COALESCE(request_status, ''),
+		       COALESCE(total_price_cents, 0), payment_submitted_at, payment_confirmed_at,
+		       starts_at, ends_at, created_at, updated_at
 		FROM competition.competitions
 		WHERE status <> 'trashed'
 		  AND ($1 = '' OR lower(COALESCE(approval_status, 'approved')) = $1)
@@ -608,8 +614,13 @@ func ListCompetitions(c *fiber.Ctx) error {
 		if err := rows.Scan(&row.ID, &row.Title, &row.Slug, &row.Description, &row.Status,
 			&row.ApprovalStatus, &row.RejectionReason, &row.OrganizerName, &row.OrganizerEmail,
 			&row.Organization, &row.Plan, &row.ParticipationMode, &row.EmailVerified,
+			&row.RequestStatus, &row.TotalPriceCents, &row.PaymentSubmittedAt, &row.PaymentConfirmedAt,
 			&row.StartTime, &row.EndTime, &row.CreatedAt, &row.UpdatedAt); err != nil {
 			return serverError(c, "list competitions", err)
+		}
+		row.RequestStatus = effectiveAdminRequestStatus(row.Status, row.ApprovalStatus, row.RequestStatus)
+		if requestFilter != "" && row.RequestStatus != requestFilter {
+			continue
 		}
 		out = append(out, row)
 	}
@@ -684,12 +695,10 @@ func RequestCompetitionChanges(c *fiber.Ctx) error {
 // @Success      200 {object} map[string]interface{} "Success response"
 // @Router       /admin/competitions/{id}/approve [post]
 func ApproveCompetition(c *fiber.Ctx) error {
-	var req struct {
-		Username string `json:"username"`
-		Password string `json:"password"`
+	actorID, ok := adminActorID(c)
+	if !ok {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"message": "Authentication required"})
 	}
-	_ = c.BodyParser(&req)
-
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	tx, err := database.CompPool.Begin(ctx)
@@ -699,94 +708,50 @@ func ApproveCompetition(c *fiber.Ctx) error {
 	defer tx.Rollback(ctx)
 
 	var comp models.Competition
+	var requestStatus string
 	err = tx.QueryRow(ctx, `
 		SELECT id::text, title, slug, COALESCE(plan, 'pro'), status, COALESCE(approval_status, 'pending'),
-		       COALESCE(organizer_name, ''), COALESCE(organizer_email, ''), COALESCE(warden_email, ''), starts_at, ends_at
-		FROM competition.competitions WHERE (id::text = $1 OR slug = $1) AND status <> 'trashed' FOR UPDATE;
+		       COALESCE(request_status, ''), COALESCE(organizer_name, ''), COALESCE(organizer_email::text, ''),
+		       COALESCE(warden_email, ''), starts_at, ends_at
+		FROM competition.competitions WHERE (id::text = $1 OR slug = $1) AND status <> 'trashed' FOR UPDATE
 	`, c.Params("id")).Scan(&comp.ID, &comp.Title, &comp.Slug, &comp.Plan, &comp.Status, &comp.ApprovalStatus,
-		&comp.OrganizerName, &comp.OrganizerEmail, &comp.WardenEmail, &comp.StartTime, &comp.EndTime)
+		&requestStatus, &comp.OrganizerName, &comp.OrganizerEmail, &comp.WardenEmail, &comp.StartTime, &comp.EndTime)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"message": "Competition request not found"})
 	}
 	if err != nil {
 		return serverError(c, "approve competition", err)
 	}
-	if comp.Status == "pending_email_verification" {
+	current := effectiveAdminRequestStatus(comp.Status, comp.ApprovalStatus, requestStatus)
+	if current == "pending_email_verification" {
 		return c.Status(fiber.StatusConflict).JSON(fiber.Map{"message": "The organizer has not verified their email yet"})
 	}
-
-	organizerEmail := strings.TrimSpace(comp.OrganizerEmail)
-	if organizerEmail == "" {
-		organizerEmail = strings.TrimSpace(comp.WardenEmail)
-	}
-	if organizerEmail == "" {
-		return badRequest(c, "This request has no organizer email to send credentials to")
-	}
-	username := strings.TrimSpace(req.Username)
-	if username == "" {
-		username = strings.Trim(nonSlug.ReplaceAllString(strings.ToLower(comp.OrganizerName), "_"), "_")
-	}
-	if username == "" {
-		username = "organizer_" + comp.Slug
-	}
-	if len(username) > 64 {
-		username = username[:64]
-	}
-	if !usernameRe.MatchString(username) {
-		return badRequest(c, "username must be 3-64 characters: letters, digits, . _ -")
-	}
-	password := strings.TrimSpace(req.Password)
-	if password == "" {
-		if password, err = randomPassword(); err != nil {
-			return serverError(c, "approve competition", err)
-		}
-	} else if len(password) < 12 || len(password) > 72 {
-		return badRequest(c, "password must be 12-72 characters")
-	}
-	hashed, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
-	if err != nil {
-		return serverError(c, "approve competition", err)
+	if current != "pending_review" {
+		return c.Status(fiber.StatusConflict).JSON(fiber.Map{"message": "Only requests pending review can be approved"})
 	}
 
-	status := "active"
-	if time.Now().After(comp.EndTime) {
-		status = "ended"
-	}
-	oneTimeToken := uuid.NewString()
 	if _, err := tx.Exec(ctx, `
 		UPDATE competition.competitions
-		SET status = $2, approval_status = 'approved', rejection_reason = '', warden_email = $3, updated_at = NOW()
-		WHERE id = $1::uuid;
-	`, comp.ID, status, organizerEmail); err != nil {
+		SET status = 'pending_approval', approval_status = 'approved', request_status = 'approved_awaiting_payment',
+		    rejection_reason = '', updated_at = NOW()
+		WHERE id = $1::uuid
+	`, comp.ID); err != nil {
 		return serverError(c, "approve competition", err)
 	}
-	// Upsert without relying on the UNIQUE constraint (it may be absent where duplicates exist).
-	tag, err := tx.Exec(ctx, `
-		UPDATE competition.organizer_credentials
-		SET email = $3, password_hash = $4, one_time_login_token = $5, token_expires_at = NOW() + INTERVAL '7 days',
-		    status = 'active', must_change_password = TRUE, updated_at = NOW()
-		WHERE competition_id = $1::uuid AND username = $2;
-	`, comp.ID, username, organizerEmail, string(hashed), oneTimeToken)
-	if err == nil && tag.RowsAffected() == 0 {
-		_, err = tx.Exec(ctx, `
-			INSERT INTO competition.organizer_credentials (competition_id, username, email, password_hash, role,
-			                                               one_time_login_token, token_expires_at, status, must_change_password)
-			VALUES ($1::uuid, $2, $3, $4, 'organizer', $5, NOW() + INTERVAL '7 days', 'active', TRUE);
-		`, comp.ID, username, organizerEmail, string(hashed), oneTimeToken)
-	}
-	if err != nil {
-		return serverError(c, "approve competition", err)
+	if err := insertHostAudit(ctx, tx, c, actorID, comp.ID, "approved_awaiting_payment", map[string]map[string]string{
+		"requestStatus":  {"old": current, "new": "approved_awaiting_payment"},
+		"approvalStatus": {"old": comp.ApprovalStatus, "new": "approved"},
+		"status":         {"old": comp.Status, "new": "pending_approval"},
+	}); err != nil {
+		return serverError(c, "record approval audit", err)
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return serverError(c, "approve competition", err)
 	}
-
-	comp.Status, comp.ApprovalStatus, comp.WardenEmail = status, "approved", organizerEmail
-	mailer.SendCompetitionApprovedOrganizerNotification(&comp, organizerEmail, username, password, oneTimeToken)
 	return c.JSON(fiber.Map{
-		"message":     "Competition approved successfully and Organizer credentials dispatched",
-		"competition": fiber.Map{"id": comp.ID, "slug": comp.Slug, "title": comp.Title, "status": status, "approvalStatus": "approved"},
-		"username":    username,
+		"message":       "Competition approved. Payment instructions are now available to the host; credentials are issued when Host event launches the competition.",
+		"requestStatus": "approved_awaiting_payment",
+		"competition":   fiber.Map{"id": comp.ID, "slug": comp.Slug, "title": comp.Title, "status": "pending_approval", "approvalStatus": "approved", "requestStatus": "approved_awaiting_payment"},
 	})
 }
 
@@ -850,7 +815,7 @@ func RejectCompetition(c *fiber.Ctx) error {
 
 	if _, err := tx.Exec(ctx, `
 		UPDATE competition.competitions
-		SET approval_status = 'rejected', status = 'rejected', rejection_reason = $2, updated_at = NOW()
+		SET approval_status = 'rejected', status = 'rejected', request_status = 'rejected', rejection_reason = $2, updated_at = NOW()
 		WHERE id = $1::uuid
 	`, comp.ID, reason); err != nil {
 		return serverError(c, "reject competition", err)

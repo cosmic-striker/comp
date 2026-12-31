@@ -85,9 +85,20 @@ func GetCompetitionByID(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"message": "Failed to fetch competition"})
 	}
 
-	// 1. Fetch active challenges (strictly strip out sensitive flags)
+	// 1. Fetch active challenges only for registered participants or staff.
+	viewerID, _ := c.Locals("userId").(string)
+	viewerName, _ := c.Locals("username").(string)
+	viewerRole, _ := c.Locals("role").(string)
+	viewerAllowed := isCompetitionStaffRole(viewerRole)
+	if !viewerAllowed && viewerID != "" && database.CompPool != nil {
+		registered, regErr := isRegisteredForCompetition(ctx, comp.ID, viewerID, viewerName)
+		if regErr == nil {
+			viewerAllowed = registered
+		}
+	}
+
 	challenges := make([]fiber.Map, 0)
-	if database.CompPool != nil {
+	if viewerAllowed && database.CompPool != nil {
 		chalRows, err := database.CompPool.Query(ctx, `
 			SELECT c.id, c.slug, c.title, c.category,
 			       COALESCE(cv.description_markdown, ''),
@@ -102,10 +113,15 @@ func GetCompetitionByID(c *fiber.Ctx) error {
 				ORDER BY version_number DESC
 				LIMIT 1
 			) cv ON true
-			WHERE (c.competition_id::text = $1 OR c.competition_id IN (SELECT id FROM competition.competitions WHERE slug = $2))
+			WHERE c.competition_id = $1::uuid
 			  AND c.status = 'ACTIVE'
+			  AND NOT EXISTS (
+				SELECT 1 FROM competition.wave_challenges wc
+				JOIN competition.waves w ON w.id = wc.wave_id
+				WHERE wc.challenge_id = c.id AND w.is_published = FALSE
+			  )
 			ORDER BY c.display_order ASC, c.created_at ASC;
-		`, comp.ID, id)
+		`, comp.ID)
 		if err == nil {
 			defer chalRows.Close()
 			for chalRows.Next() {
@@ -183,8 +199,46 @@ func GetCompetitionByID(c *fiber.Ctx) error {
 	compMap["totalTeams"] = teamsCount
 	compMap["teamBased"] = (comp.ParticipationType == "team")
 	compMap["competitionType"] = comp.ParticipationType
+	if viewerAllowed {
+		if users, teamsList, partErr := compRepo.GetCompetitionParticipants(ctx, comp.ID); partErr == nil {
+			compMap["registeredUsers"] = users
+			compMap["registeredTeams"] = teamsList
+		}
+	}
 
 	return c.JSON(compMap)
+}
+
+func isCompetitionStaffRole(role string) bool {
+	switch strings.ToLower(strings.TrimSpace(role)) {
+	case "organizer", "warden", "moderator", "event_moderator", "admin", "superadmin":
+		return true
+	default:
+		return false
+	}
+}
+
+func isRegisteredForCompetition(ctx context.Context, compID, userID, username string) (bool, error) {
+	if database.CompPool == nil {
+		return false, errors.New("competition database not connected")
+	}
+	var exists bool
+	err := database.CompPool.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1
+			FROM competition.registrations r
+			JOIN competition.participants p ON p.id = r.participant_id
+			LEFT JOIN competition.participant_identities pi ON pi.participant_id = p.id
+			WHERE r.competition_id IN (SELECT id FROM competition.competitions WHERE id::text = $1 OR slug = $1)
+			  AND r.status IN ('confirmed', 'approved', 'active')
+			  AND (
+				r.participant_id::text = $2
+				OR (pi.core_user_id IS NOT NULL AND pi.core_user_id::text = $2)
+				OR ($3 <> '' AND LOWER(pi.username) = LOWER($3))
+			  )
+		);
+	`, compID, userID, username).Scan(&exists)
+	return exists, err
 }
 
 // GetScoreboard godoc
@@ -367,17 +421,44 @@ func GetCompetitionParticipants(c *fiber.Ctx) error {
 // @Router       /competitions/{id}/teams [get]
 func GetCompetitionTeams(c *fiber.Ctx) error {
 	id := c.Params("id")
+	userID, _ := c.Locals("userId").(string)
+	username, _ := c.Locals("username").(string)
+	role, _ := c.Locals("role").(string)
+	if userID == "" {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"message": "Authentication required"})
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
+	if !isCompetitionStaffRole(role) {
+		registered, err := isRegisteredForCompetition(ctx, id, userID, username)
+		if err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"message": "Failed to verify competition registration"})
+		}
+		if !registered {
+			return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"message": "Registration required to view teams"})
+		}
+	}
 
 	teamsList, err := teamRepo.GetTeams(ctx, id, 100)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"message": "Failed to load teams"})
 	}
-
-	return c.JSON(fiber.Map{
-		"teams": teamsList,
-	})
+	safeTeams := make([]fiber.Map, 0, len(teamsList))
+	for _, t := range teamsList {
+		safeTeams = append(safeTeams, fiber.Map{
+			"id":            t.ID,
+			"teamId":        t.ID,
+			"name":          t.Name,
+			"teamName":      t.Name,
+			"status":        t.Status,
+			"memberCount":   len(t.Members),
+			"members":       t.Members,
+			"ownerId":       t.OwnerID,
+			"ownerUsername": t.OwnerUsername,
+			"createdAt":     t.CreatedAt,
+		})
+	}
+	return c.JSON(fiber.Map{"teams": safeTeams})
 }
 
 // GetMyCompetitionTeam godoc

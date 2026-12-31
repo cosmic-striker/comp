@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Loader2, LogIn } from "lucide-react";
 import apiClient from "@/shared/lib/apiClient";
+import { normalizeTeamList, type TeamListEntry } from "@/shared/lib/teamList";
 
 interface JoinTeamModalProps {
   open: boolean;
@@ -17,6 +18,8 @@ export function JoinTeamModal({ open, onClose, onJoined, competitionId }: JoinTe
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [teams, setTeams] = useState<TeamListEntry[]>([]);
+  const [loadingTeams, setLoadingTeams] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -27,6 +30,26 @@ export function JoinTeamModal({ open, onClose, onJoined, competitionId }: JoinTe
     setError(null);
     setSubmitting(false);
   }, [open]);
+
+  useEffect(() => {
+    if (!open || !competitionId) return;
+    let cancelled = false;
+    setLoadingTeams(true);
+    apiClient
+      .get(`/api/competitions/${competitionId}/teams`)
+      .then((res) => {
+        if (!cancelled) setTeams(normalizeTeamList(res.data?.teams));
+      })
+      .catch(() => {
+        if (!cancelled) setTeams([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingTeams(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, competitionId]);
 
   useEffect(() => {
     if (!open) return;
@@ -100,6 +123,33 @@ export function JoinTeamModal({ open, onClose, onJoined, competitionId }: JoinTe
               <p className="text-xs text-gray-400">
                 Enter the team name and password shared by your team captain.
               </p>
+
+              <div className="rounded-lg border border-white/10 bg-[#0a0e14] p-3">
+                <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+                  Registered teams
+                </p>
+                {loadingTeams ? (
+                  <div className="flex items-center gap-2 text-xs text-gray-500">
+                    <Loader2 size={13} className="animate-spin" /> Loading teams...
+                  </div>
+                ) : teams.length === 0 ? (
+                  <p className="text-xs text-gray-500">No teams registered yet.</p>
+                ) : (
+                  <div className="max-h-36 space-y-1 overflow-y-auto">
+                    {teams.map((team) => (
+                      <button
+                        key={team.id || team.name}
+                        type="button"
+                        onClick={() => setTeamName(team.name)}
+                        className="flex w-full items-center justify-between rounded-md border border-white/5 px-2.5 py-1.5 text-left text-xs text-gray-200 hover:border-purple-500/40 hover:bg-white/5"
+                      >
+                        <span className="truncate font-medium">{team.name}</span>
+                        <span className="ml-2 shrink-0 text-[10px] text-gray-500">{team.memberCount} member{team.memberCount === 1 ? "" : "s"} · {team.status}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
 
               <div>
                 <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-400">

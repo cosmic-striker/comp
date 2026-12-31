@@ -8,6 +8,7 @@ import toast from "react-hot-toast";
 import { useAuthStore } from "@/shared/modules/auth/authStore";
 import { useFeatures } from "@/shared/lib/useFeatures";
 import { useUserTeam } from "@/shared/modules/teams/useUserTeam";
+import { normalizeTeamList } from "@/shared/lib/teamList";
 
 import { CreateTeamModal } from "@/shared/components/teams/CreateTeamModal";
 import { JoinTeamModal } from "@/shared/components/teams/JoinTeamModal";
@@ -192,19 +193,23 @@ export default function CompetitionTeamsPage() {
           }
         }
 
-        const [partRes, scoreRes] = await Promise.all([
+        const [partRes, teamsRes, scoreRes] = await Promise.all([
           apiClient
             .get(`/api/competitions/${competitionId}/participants`)
             .catch(() => ({ data: { users: [], registeredTeams: [] } })),
+          isAuthenticated
+            ? apiClient
+                .get(`/api/competitions/${competitionId}/teams`)
+                .catch(() => ({ data: { teams: [] } }))
+            : Promise.resolve({ data: { teams: [] } }),
           apiClient
             .get(`/api/competitions/${competitionId}/scoreboard`)
             .catch(() => ({ data: [] })),
         ]);
 
         const rawUsers: any[] =
-          partRes.data?.users || comp.registeredUsers || [];
-        const rawTeams: any[] =
-          partRes.data?.registeredTeams || comp.registeredTeams || [];
+          partRes.data?.registeredUsers || partRes.data?.users || comp.registeredUsers || [];
+        const rawTeams: any[] = normalizeTeamList(teamsRes.data?.teams);
         const scoreboardEntries: any[] = scoreRes.data || comp.scoreboard || [];
 
         const scoreMap: Record<string, { score: number; solves: number }> = {};
@@ -265,6 +270,8 @@ export default function CompetitionTeamsPage() {
           return {
             teamId: t.teamId,
             teamName: t.teamName,
+            status: t.status,
+            memberCount: t.memberCount,
             members: t.members || [],
             registeredAt: t.registeredAt,
             score: sc.score,
@@ -731,7 +738,7 @@ export default function CompetitionTeamsPage() {
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {filteredSquads.map((t: any) => {
-                    const memberCount = (t.members || []).length;
+                    const memberCount = t.memberCount ?? (t.members || []).length;
                     const isFull = memberCount >= maxTeamSize;
 
                     return (

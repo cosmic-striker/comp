@@ -41,6 +41,19 @@ func TestOriginAllowedPolicy(t *testing.T) {
 	if OriginAllowed("http://localhost:3002", allowed, "production") {
 		t.Error("unconfigured loopback must not be allowed in production")
 	}
+	localAllowed := "http://localhost:3002"
+	if !OriginAllowed("http://adminasdf.localhost:3002", localAllowed, "production") {
+		t.Error("expected localhost subdomain on configured port to be allowed")
+	}
+	if OriginAllowed("http://adminasdf.localhost:3006", localAllowed, "production") {
+		t.Error("localhost subdomain on unconfigured port must be rejected")
+	}
+	if OriginAllowed("http://a.b.localhost:3002", localAllowed, "production") {
+		t.Error("nested localhost subdomain must be rejected")
+	}
+	if OriginAllowed("http://adminasdf.localhost:3002", "", "production") {
+		t.Error("unconfigured localhost subdomain must not be allowed in production")
+	}
 
 	reject := []string{
 		"",
